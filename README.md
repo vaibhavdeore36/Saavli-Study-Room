@@ -1,1 +1,84 @@
-# Saavli-Study-Room
+# Saavli Study Room
+
+An installable, offline-first app for running a study hall: seats, students, fees, attendance, WhatsApp reminders, cash reconciliation and reports. It is built on your **Saavli V3** draft and replaces it. There is no server, no account and no build step you need to run to use it. Everything stays on the device.
+
+## Try it in two minutes
+
+1. Open a terminal in this folder and run `npx serve .` (or use any static web host, see Deploying).
+2. Open the address it prints, choose **Explore with demo data** and tap around.
+3. When you are ready, open Settings, then Backup and data, then **Leave demo, start fresh**.
+
+## Install it on a phone
+
+The app must be opened over **HTTPS** (every host below gives you that; `localhost` also counts).
+
+- **Android (Chrome):** menu, then Install app. Or tap Install on the card the app shows you.
+- **iPhone (Safari):** Share, then Add to Home Screen.
+
+After the first load it works with no internet at all. Updates download quietly and an **Update now** banner appears when a new version is ready.
+
+## Deploying
+
+Upload the folder as it is. All paths are relative, so it also works in a sub-folder.
+
+| Host | How |
+| --- | --- |
+| GitHub Pages | Push the folder to a repo, Settings, Pages, deploy from the branch. `.nojekyll` is included. |
+| Netlify / Cloudflare Pages | Drag the folder in. `_headers` is included, so the service worker is never cached. |
+| Any web server | Serve the folder over HTTPS. Do not cache `sw.js` or `index.html` for long. |
+
+Your data lives **in each browser**, under the web address it was opened at. A new address (or a different phone) starts empty, so move data with a backup file (below).
+
+## Coming from V3
+
+- **Same address as V3:** the first screen offers "Bring over your old data" in one tap.
+- **A different address:** in V3 download your backup file, then in Saavli open Settings, Backup and data, **Choose a backup file**. The preview shows what will be converted before anything changes. Students, fee history (each payment becomes a numbered receipt), calendar logs, expenses and the waitlist carry over, and every rupee is kept.
+
+## Backups, and what the PIN does
+
+- **Back up now** gives you a JSON file. On a phone it opens the share sheet, so you can send it to yourself on WhatsApp or save it to Drive.
+- **Encrypted backup** protects the file with a password you choose (AES-256-GCM, PBKDF2 key). If you forget the password the file cannot be opened by anyone, including us.
+- A banner nudges you when your last backup is more than a week old. The app also keeps ten **safety snapshots** on the device (daily, and before any restore or erase) so a wrong tap can be undone.
+- The **PIN lock** is a privacy screen that keeps casual eyes out. It does not encrypt what the browser stores. Use encrypted backups when a file leaves the device. When you set a PIN you also get a recovery code, shown once, in case you forget it.
+
+## What is inside
+
+**Run the day.** Today screen that tells you what needs attention (dues, ghost seats, unfinished roll call, free seats that fit someone on the waitlist). Live seat map and a timeline for all seats. Roll call that takes seconds.
+
+**Seats that fill themselves.** The finder suggests the snuggest seat for any timing and can split a request across two seats. **Repack** tidies the hall so whole seats become free, moving only seat numbers, never someone's hours, and never a pinned student. Waitlist matches are offered the moment a seat frees up.
+
+**Money you can trust.** Fees are allocated oldest month first, part payments are tracked per month, advances are counted, and a month only becomes an arrear after your due day. Receipts are numbered, can be voided but never deleted, and share as an image. Collecting shows a **UPI QR with the exact amount**. The daily **cash close** compares the cash that should be in the drawer with what you count.
+
+**Spot trouble early.** The **ghost radar** flags students who paid for a seat but stopped coming, with a 14-day footfall bar. **Message Studio** writes reminders in English, Marathi or Hindi, to the student or the parent, one tap per person with a sent tracker.
+
+**Reports.** Revenue on a cash-received or fees-earned basis, expenses, net, active students over time, payment modes and CSV exports. A printable monthly report. **QR seat stickers** that open the seat when staff scan them.
+
+**Also:** command palette (`Ctrl/Cmd+K`), dark mode, privacy mode that blurs money and names, rate card by hours, team members with "acting as", cleaner and expense logs, Android back button closes sheets, works on phone and desktop.
+
+### Fixed from V3
+
+Dates no longer shift by a day in India (UTC bug). The Due Day setting now does something. No hard-coded years. Names and notes are escaped everywhere, so nothing typed can break the page or run as code. Re-admitting a phone number that is already active no longer wipes data. Zoom is allowed. Lists are not silently cut off. "Mark as arrears" is now a proper void with a reason. Revenue is counted by the month a payment was for as well as the month it arrived. No CDN dependencies: charts, QR, fonts and icons are bundled so it works offline. CSV exports are quoted correctly and safe to open in Excel.
+
+## Shortcuts and links
+
+`?seat=12` opens seat 12 (that is what the stickers use). Home-screen shortcuts use `?action=admit`, `collect`, `rollcall`. Only a fixed list of actions can be started from a link.
+
+## Developing
+
+```
+npm install        # dev tools only: Tailwind, Chart.js, QR, icons, font
+npm test           # fee engine and V3 migration tests (Node 20+)
+npm run build      # recompiles the CSS and writes sw.js with a fresh version
+npm start          # serves the folder
+```
+
+Run `npm run build` after changing anything under `js/`, `css/` or `index.html`, so every installed copy picks up the change. `npm run build:icons-png` and `npm run build:screenshots` need Playwright (`npm i -D playwright`).
+
+Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every change, audit-logged and undoable), `js/store.js` (IndexedDB, snapshots, tab sync), `js/views/*` (one file per screen). There is no framework or bundler.
+
+## Honest limits
+
+- No sync between devices. One phone is the master; use backups to move data.
+- WhatsApp messages open WhatsApp with the text filled in. You tap send, the app cannot send on its own.
+- The UPI QR requests an exact amount, but the app cannot see whether the payment arrived. Confirm in your UPI app, then record it.
+- Browsers can clear storage of sites that are never installed. Install the app and keep backups.

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Saavli Study Room">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7ae2b"/><stop offset="1" stop-color="#a8480a"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#g)"/>
+  <path d="M96 252A160 160 0 0 1 416 252A53.33 34 0 0 1 309.33 252A53.33 34 0 0 1 202.67 252A53.33 34 0 0 1 96 252Z" fill="#fff8e8"/>
+  <rect x="248" y="280" width="16" height="64" rx="8" fill="#fff8e8"/>
+  <path d="M136 352C180 340 222 342 256 362C290 342 332 340 376 352L376 438C332 426 290 428 256 448C222 428 180 426 136 438Z" fill="#ffffff"/>
+  <path d="M256 362V448" stroke="#d97706" stroke-width="6" stroke-linecap="round"/>
+</svg>

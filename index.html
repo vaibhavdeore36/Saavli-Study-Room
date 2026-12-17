@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Saavli Study Room</title>
+<meta name="description" content="Offline-first study hall manager: seats, students, fees, attendance, WhatsApp reminders and reports.">
+<meta name="theme-color" content="#92400e">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Saavli">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="js/theme-boot.js"></script>
+<link rel="preload" href="fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/styles.css">
+<script src="vendor/chart.umd.js" defer></script>
+<script src="vendor/qrcode.js" defer></script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body class="bg-bg text-ink">
+<div id="boot" class="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-bg">
+  <img src="icons/favicon.svg" class="h-16 w-16 rounded-2xl shadow-lg" alt="">
+  <div class="text-sm font-semibold text-mute">Opening Saavli…</div>
+  <noscript><div class="max-w-xs text-center text-sm text-bad">Saavli needs JavaScript. Please enable it and reload.</div></noscript>
+</div>
+<div id="app" class="hidden lg:pl-60">
+  <aside id="rail" class="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-card lg:flex"></aside>
+  <header id="hdr" class="sticky top-0 z-20 border-b border-line bg-bg/90 backdrop-blur" style="padding-top:env(safe-area-inset-top)"></header>
+  <div id="banners"></div>
+  <main id="main" class="mx-auto w-full max-w-6xl px-3 pb-28 pt-3 sm:px-5 lg:pb-12" tabindex="-1"></main>
+  <nav id="bnav" aria-label="Main" class="safe-b fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-card/95 backdrop-blur lg:hidden"></nav>
+</div>
+<div id="sheetRoot"></div>
+<div id="dialogRoot"></div>
+<div id="paletteRoot"></div>
+<div id="lockRoot"></div>
+<div id="toastRoot" class="pointer-events-none fixed inset-x-3 bottom-24 z-[90] lg:bottom-6"></div>
+<div id="printRoot"></div>
+</body>
+</html>
