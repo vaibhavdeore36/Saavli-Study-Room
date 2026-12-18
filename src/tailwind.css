@@ -109,6 +109,9 @@ html.dark {
 
   .sheet-wrap { @apply fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 animate-fade; backdrop-filter: blur(2px); }
   .sheet { @apply bg-card text-ink w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain p-5 animate-up; padding-bottom: max(1.25rem, var(--sab)); }
+  /* a sticky action bar as the last child of a sheet: flush with the bottom edge (it adds the safe-area inset itself) */
+  .sheet:has(> .sheet-foot) { padding-bottom: 0; }
+  .sheet-foot { @apply sticky bottom-0 z-10 -mx-5 mt-5 flex gap-2 border-t border-line bg-card/95 px-5 pt-3 backdrop-blur; padding-bottom: max(1rem, var(--sab)); }
   .sheet.wide { @apply sm:max-w-3xl; }
   .sheet.xl { @apply sm:max-w-5xl; }
   .grab { @apply mx-auto mb-3 h-1 w-10 rounded-full bg-line sm:hidden; }
