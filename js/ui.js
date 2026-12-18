@@ -127,7 +127,7 @@ export const toastUndo = (msg) => toast(msg, { action: { label: 'Undo', fn: () =
 export function applyTheme() {
   const mode = S.settings.theme, dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   const h = document.documentElement; h.classList.toggle('dark', dark); h.classList.toggle('privacy', !!S.settings.privacy);
-  const m = $('meta[name=theme-color]'); if (m) m.setAttribute('content', dark ? '#0f0d0b' : '#92400e');
+  const m = $('meta[name=theme-color]'); if (m) m.setAttribute('content', dark ? '#3e2414' : '#80401a');
   try { localStorage.setItem('saavli.theme', mode); localStorage.setItem('saavli.privacy', S.settings.privacy ? '1' : '0'); } catch { /* storage blocked */ }
 }
 let renderer = () => {};

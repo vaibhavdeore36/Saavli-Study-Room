@@ -1,10 +1,10 @@
 // app.js - boot, shell (header / rail / bottom nav / banners), render loop, deep links.
 import { S, meta, loadStore, subscribe, commit } from './store.js';
-import { $, html, raw, fmtLong, todayStr } from './util.js';
+import { $, html, raw, fmtLong, todayStr, hourLabel, plural } from './util.js';
 import { initEvents, register, actions, applyTheme, setRenderer, ic, toast, refreshSheet, sheetOpen, closeSheet, openSheet, sheetHead } from './ui.js';
 import { initPwa, onPwa, pwa, applyUpdate, installApp, canInstall, isIOS, setBadge } from './pwa.js';
 import { initLock, lockNow, isLocked } from './lock.js';
-import { feeSummary, activeStudents } from './engine.js';
+import { feeSummary, activeStudents, cfg } from './engine.js';
 import { saveSettings } from './ops.js';
 import { BUILD } from './version.js';
 import { VIEWS, openPalette, openOnboarding, openSettings, handleDeepLink, backupDue } from './views/index.js';
@@ -48,23 +48,25 @@ function openInstallHelp() {
 /* ---------- chrome ---------- */
 const navBadge = (v) => { try { return v.badge ? v.badge() : 0; } catch { return 0; } };
 function paintHeader() {
-  const v = VIEWS.find((x) => x.id === tab), lockOn = !!S.settings.lock, dark = document.documentElement.classList.contains('dark');
-  $('#hdr').innerHTML = String(html`<div class="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2 sm:px-5">
-    <button class="flex min-w-0 items-center gap-2.5 lg:hidden" data-act="goTab" data-tab="today" aria-label="Go to Today"><img src="icons/favicon.svg" class="h-8 w-8 rounded-xl" alt="">
-      <span class="min-w-0 text-left"><span class="block truncate text-sm font-extrabold leading-tight">${S.settings.hallName}</span><span class="block text-[11px] text-mute">${fmtLong(todayStr())}</span></span></button>
-    <div class="hidden min-w-0 lg:block"><h1 class="text-lg font-extrabold leading-tight">${v.label}</h1><div class="muted">${fmtLong(todayStr())}</div></div>
-    <div class="ml-auto flex items-center gap-1">
-      <button class="btn btn-s btn-sm hidden lg:inline-flex" data-act="palette">${ic('search', 14)}Search or jump to… <span class="kbd">Ctrl K</span></button>
-      <button class="btn btn-g btn-sm !px-2 lg:hidden" data-act="palette" aria-label="Search">${ic('search', 19)}</button>
-      <button class="btn btn-g btn-sm !px-2" data-act="togglePrivacy" aria-label="Privacy mode" aria-pressed="${!!S.settings.privacy}">${ic(S.settings.privacy ? 'eye-off' : 'eye', 19)}</button>
-      <button class="btn btn-g btn-sm !px-2" data-act="toggleTheme" aria-label="Toggle dark mode">${ic(dark ? 'sun' : 'moon', 19)}</button>
-      ${lockOn ? html`<button class="btn btn-g btn-sm !px-2" data-act="lockApp" aria-label="Lock app">${ic('lock', 19)}</button>` : ''}
-      <button class="btn btn-g btn-sm !px-2 lg:hidden" data-act="settings" aria-label="Settings">${ic('settings', 19)}</button>
-    </div></div>`);
+  const v = VIEWS.find((x) => x.id === tab), lockOn = !!S.settings.lock, dark = document.documentElement.classList.contains('dark'), { open, close } = cfg();
+  const dot = !meta.dbOk ? ['bg-bad', 'Browser storage is restricted'] : backupDue() ? ['bg-amber-400', 'A backup is due'] : ['bg-emerald-400', 'Everything is saved on this device'];
+  $('#hdr').innerHTML = String(html`<div class="mx-auto max-w-6xl px-2 pt-2 sm:px-4"><div class="hb flex items-center gap-2.5 rounded-3xl px-3 py-2.5 text-white shadow-card sm:gap-3 sm:px-4">
+    <button class="hb-tile !h-10 !w-10 sm:!h-11 sm:!w-11 !rounded-2xl lg:hidden ${lockOn ? 'max-sm:hidden' : ''}" data-act="goTab" data-tab="today" aria-label="Go to Today">${ic('book-open', 22)}</button>
+    <div class="min-w-0 flex-1 lg:hidden"><h1 class="truncate text-base font-extrabold leading-tight sm:text-lg">${S.settings.hallName}</h1><div class="truncate text-[11.5px] text-white/80 sm:text-xs">${S.settings.hallLocation} • ${plural(S.settings.totalSeats, 'Seat')}<span class="hidden sm:inline"> • ${hourLabel(open)} – ${hourLabel(close)}</span></div></div>
+    <div class="hidden min-w-0 flex-1 lg:block"><h1 class="truncate text-lg font-extrabold leading-tight">${v.label}</h1><div class="truncate text-xs text-white/80">${fmtLong(todayStr())}</div></div>
+    <div class="flex shrink-0 items-center gap-1.5">
+      <button class="hb-tile hidden sm:flex lg:hidden" data-act="palette" aria-label="Search">${ic('search', 19)}</button>
+      <button class="hidden min-h-[40px] items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-3 text-xs font-bold text-white transition hover:bg-white/25 lg:inline-flex" data-act="palette">${ic('search', 14)}Search or jump to… <span class="rounded border border-white/30 px-1.5 text-[10px]">Ctrl K</span></button>
+      <button class="hb-tile hidden sm:flex" data-act="togglePrivacy" aria-label="Privacy mode" aria-pressed="${!!S.settings.privacy}">${ic(S.settings.privacy ? 'eye-off' : 'eye', 19)}</button>
+      <button class="hb-tile hidden sm:flex" data-act="toggleTheme" aria-label="Toggle dark mode">${ic(dark ? 'sun' : 'moon', 19)}</button>
+      ${lockOn ? html`<button class="hb-tile" data-act="lockApp" aria-label="Lock app">${ic('lock', 19)}</button>` : ''}
+      <button class="hb-btn !px-3 sm:!px-3.5" data-act="admit">${ic('plus', 16)}Admit</button>
+      <button class="hb-tile" data-act="settings" aria-label="Settings" title="${dot[1]}">${ic('sliders-horizontal', 20)}<span class="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-[#8b4018] ${dot[0]}"></span></button>
+    </div></div></div>`);
 }
-const railItem = (v) => { const n = navBadge(v); return html`<button class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${v.id === tab ? 'bg-acc-bg text-acc-fg' : 'text-mute hover:bg-card2'}" data-act="goTab" data-tab="${v.id}" ${v.id === tab ? raw('aria-current="page"') : ''}>${ic(v.icon, 19)}<span class="flex-1">${v.label}</span>${n ? html`<span class="chip chip-bad">${n}</span>` : ''}</button>`; };
+const railItem = (v) => { const n = navBadge(v); return html`<button class="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-bold transition ${v.id === tab ? 'bg-acc-bg text-acc-fg' : 'text-mute hover:bg-card2'}" data-act="goTab" data-tab="${v.id}" ${v.id === tab ? raw('aria-current="page"') : ''}>${ic(v.icon, 19)}<span class="flex-1">${v.label}</span>${n ? html`<span class="chip chip-bad">${n}</span>` : ''}</button>`; };
 function paintRail() {
-  $('#rail').innerHTML = String(html`<div class="flex items-center gap-3 border-b border-line px-4 py-4"><img src="icons/favicon.svg" class="h-10 w-10 rounded-xl" alt=""><div class="min-w-0"><div class="truncate text-sm font-extrabold">${S.settings.hallName}</div><div class="muted truncate">${S.settings.hallLocation}</div></div></div>
+  $('#rail').innerHTML = String(html`<div class="m-3 flex items-center gap-3 rounded-2xl px-3 py-3 text-white hb"><span class="hb-tile !h-10 !w-10">${ic('book-open', 20)}</span><div class="min-w-0"><div class="truncate text-sm font-extrabold">${S.settings.hallName}</div><div class="truncate text-[11px] text-white/80">${S.settings.hallLocation}</div></div></div>
     <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-3" aria-label="Sections">${VIEWS.map(railItem)}
       <div class="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-wider text-faint">Quick actions</div>
       <button class="btn btn-s btn-block !justify-start" data-act="admit">${ic('user-plus', 16)}Admit student</button>
@@ -77,7 +79,7 @@ function paintRail() {
       <div class="px-3 pt-1 text-[10px] text-faint">${pwa.online ? 'Online' : 'Offline'} · build ${BUILD}</div></div>`);
 }
 function paintNav() {
-  $('#bnav').innerHTML = String(html`${VIEWS.map((v) => { const n = navBadge(v); return html`<button class="navbtn ${v.id === tab ? 'on' : ''}" data-act="goTab" data-tab="${v.id}" ${v.id === tab ? raw('aria-current="page"') : ''}><span class="relative">${ic(v.icon, 22)}${n ? html`<span class="absolute -right-2.5 -top-1.5 min-w-[16px] rounded-full bg-bad px-1 text-center text-[9px] font-bold leading-4 text-white">${n > 99 ? '99+' : n}</span>` : ''}</span>${v.label}</button>`; })}`);
+  $('#bnav').innerHTML = String(html`<div class="pointer-events-auto mx-auto grid max-w-xl grid-cols-6 gap-0.5 rounded-[26px] border border-line bg-card/95 p-1.5 shadow-nav backdrop-blur">${VIEWS.map((v) => { const n = navBadge(v); return html`<button class="navbtn ${v.id === tab ? 'on' : ''}" data-act="goTab" data-tab="${v.id}" ${v.id === tab ? raw('aria-current="page"') : ''}><span class="relative">${ic(v.icon, 22)}${n ? html`<span class="absolute -right-2.5 -top-1.5 min-w-[16px] rounded-full bg-bad px-1 text-center text-[9px] font-bold leading-4 text-white">${n > 99 ? '99+' : n}</span>` : ''}</span>${v.label}</button>`; })}</div>`);
 }
 function paintBanners() {
   const b = [];
@@ -87,7 +89,7 @@ function paintBanners() {
   if (!meta.dbOk) b.push(['db', 'bad', 'database', 'Browser storage is restricted. Data is saved in a limited fallback: download a backup now.', html`<button class="btn btn-d btn-xs" data-act="backupNow">Backup</button>`]);
   else if (backupDue() && !dismissed.has('backup')) b.push(['backup', 'warn', 'shield-check', S.settings.lastBackupDate ? 'It has been a while since your last backup. A backup protects you if the phone is lost.' : 'You have not backed up yet. A backup protects you if the phone is lost.', html`<button class="btn btn-d btn-xs" data-act="backupNow">Back up</button><button class="btn btn-g btn-xs" data-act="dismissBanner" data-id="backup" aria-label="Dismiss">${ic('x', 14)}</button>`]);
   const tone = { warn: 'bg-warn-bg text-warn-fg border-warn-bd', info: 'bg-info-bg text-info-fg border-info-bd', bad: 'bg-bad-bg text-bad-fg border-bad-bd' };
-  $('#banners').innerHTML = String(html`<div class="mx-auto max-w-6xl space-y-2 px-3 pt-2 sm:px-5">${b.map(([id, t, icon, msg, act]) => html`<div class="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${tone[t]}" role="status">${ic(icon, 15)}<span class="min-w-0 flex-1">${msg}</span>${act}</div>`)}</div>`);
+  $('#banners').innerHTML = String(html`<div class="mx-auto max-w-6xl space-y-2 px-2 pt-1 sm:px-4">${b.map(([id, t, icon, msg, act]) => html`<div class="flex items-center gap-2 rounded-2xl border px-3 py-2 text-xs font-semibold ${tone[t]}" role="status">${ic(icon, 15)}<span class="min-w-0 flex-1">${msg}</span>${act}</div>`)}</div>`);
 }
 function paintMain() {
   const v = VIEWS.find((x) => x.id === tab), el = $('#main'), y = window.scrollY;

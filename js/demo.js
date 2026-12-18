@@ -2,7 +2,7 @@
 // always looks alive: current dues, a few ghost students, attendance this week and a year of history.
 import { emptyState, EXAMS } from './store.js';
 import { feeFor, allocate } from './engine.js';
-import { todayStr, addDays, curYm, ymAdd, ymIdx, ymFromIdx, overlaps, rangeLabel, uid, nowHour, dow } from './util.js';
+import { todayStr, addDays, curYm, ymAdd, ymIdx, ymFromIdx, ymLabel, overlaps, rangeLabel, uid, nowHour, dow } from './util.js';
 
 const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const NAMES = ['Aarav Patil', 'Sneha Kulkarni', 'Rohan Deshmukh', 'Priya Joshi', 'Omkar Shinde', 'Neha Pawar', 'Siddharth More', 'Kavya Naik', 'Aditya Gaikwad', 'Pooja Jadhav', 'Yash Sawant', 'Isha Bhosale', 'Tushar Kale', 'Madhuri Chavan', 'Pratik Salvi', 'Ritika Mehta', 'Harsh Gupta', 'Anjali Singh', 'Mayur Thakur', 'Shruti Rane', 'Vikram Yadav', 'Divya Nair', 'Nikhil Dalvi', 'Komal Mishra', 'Saurabh Patkar', 'Tanvi Ghadge', 'Akash Wagh', 'Manasi Phadke', 'Dhruv Sharma', 'Rutuja Kamble', 'Jay Solanki', 'Pallavi Bhoir', 'Kunal Mhatre', 'Swati Iyer', 'Sumit Tiwari', 'Aishwarya Kadam', 'Gaurav Pandey', 'Mitali Raut', 'Ketan Joshi', 'Sakshi Pawar', 'Rahul Nikam', 'Bhakti Kulkarni', 'Ajay Gawade', 'Trupti Sonawane', 'Varun Khanna', 'Nidhi Agarwal', 'Chinmay Apte', 'Sonal Bansode', 'Imran Shaikh', 'Farah Khan'];
@@ -22,12 +22,12 @@ export function buildDemo() {
     const pat = PATTERNS[ORDER[i % ORDER.length]];
     const slots = pat.map(([start, end]) => ({ seat: place(start, end), start, end }));
     const hrs = pat.reduce((a, [s, e]) => a + (e - s), 0), fee = rate(hrs), joinAgo = i < 8 ? between(11, 14) : i < 20 ? between(5, 10) : between(0, 4);
-    const joinYm = ymAdd(nowYm, -joinAgo), phone = `9${between(100000000, 999999999)}`;
+    const joinYm = ymAdd(nowYm, -joinAgo), phone = `9${between(100000000, 999999999)}`, exam = pick(EXAMS.slice(0, 9));
     return {
       id: uid('stu'), status: 'ACTIVE', name, phone, parentName: `${pick(['Suresh', 'Ramesh', 'Anil', 'Sanjay', 'Mahesh'])} ${name.split(' ')[1]}`, parentPhone: `9${between(100000000, 999999999)}`,
-      address: pick(['Kalyan West', 'Kalyan East', 'Shahad', 'Ulhasnagar', 'Dombivli']), exam: pick(EXAMS.slice(0, 9)), lang: i % 3 === 0 ? 'mr' : i % 7 === 0 ? 'hi' : 'en',
-      slots, monthlyFee: fee, feePlan: [{ from: joinYm, fee }], spells: [{ from: joinYm, to: null }], priorExtra: 0, legacy: [], notes: i === 4 ? 'Prefers window side seat' : '',
-      pinned: i === 0 || i === 4, seatHistory: [], payments: [], createdAt: `${joinYm}-${String(joinYm === nowYm ? Math.min(between(1, 9), Number(today.slice(8))) : between(1, 9)).padStart(2, '0')}`, leftDate: '', leftReason: '',
+      address: pick(['Kalyan West', 'Kalyan East', 'Shahad', 'Ulhasnagar', 'Dombivli']), exam, lang: i % 3 === 0 ? 'mr' : i % 7 === 0 ? 'hi' : 'en',
+      slots, monthlyFee: fee, feePlan: [{ from: joinYm, fee }], spells: [{ from: joinYm, to: null }], priorExtra: 0, legacy: [], notes: i === 4 ? 'Prefers window side seat' : `${exam} aspirant. Joined ${ymLabel(joinYm)}.`,
+      pinned: i === 0 || i === 4, seatHistory: i % 5 === 1 ? [{ date: ymAdd(nowYm, -1) + '-12', fromSeat: (slots[0].seat % st.settings.totalSeats) + 1, toSeat: slots[0].seat, fromTime: rangeLabel(pat[0][0], pat[0][1]), toTime: rangeLabel(pat[0][0], pat[0][1]), reason: 'Moved closer to the window' }] : [], payments: [], createdAt: `${joinYm}-${String(joinYm === nowYm ? Math.min(between(1, 9), Number(today.slice(8))) : between(1, 9)).padStart(2, '0')}`, leftDate: '', leftReason: '',
     };
   });
   // a fee revision and a couple of students who left

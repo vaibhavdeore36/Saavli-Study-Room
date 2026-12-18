@@ -15,7 +15,10 @@ const hoursOpts = (a, b, sel) => options(Array.from({ length: b - a + 1 }, (_, i
 
 function hub() {
   const s = S.settings, d = s.lastBackupDate ? daysBetween(s.lastBackupDate, todayStr()) : null;
+  const dark = document.documentElement.classList.contains('dark');
   return html`${sheetHead('Settings', `${s.hallName} · acting as ${s.actingAs}`)}
+    <div class="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"><button class="btn btn-s" data-act="palette">${ic('search', 15)}Search</button><button class="btn btn-s" data-act="toggleTheme">${ic(dark ? 'sun' : 'moon', 15)}${dark ? 'Light' : 'Dark'} mode</button>
+      <button class="btn btn-s" data-act="togglePrivacy" aria-pressed="${!!s.privacy}">${ic(s.privacy ? 'eye-off' : 'eye', 15)}Privacy ${s.privacy ? 'on' : 'off'}</button>${s.lock ? html`<button class="btn btn-s" data-act="lockApp">${ic('lock', 15)}Lock now</button>` : ''}</div>
     <div class="card divide-y divide-line p-1">
       ${row('house', 'Hall and fees', `${s.totalSeats} seats · ${hourLabel(s.openHour)} to ${hourLabel(s.closeHour)} · fee due by the ${ord(s.feeDueDay)}`, 'setHall')}
       ${row('indian-rupee', 'UPI, messages and language', s.upiId ? `${s.upiId} · messages in ${LANGS[s.defaultLang]}` : 'Add your UPI ID to show a payment QR', 'setPay')}

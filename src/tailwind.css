@@ -15,10 +15,12 @@
 }
 
 /* ---------- Design tokens (RGB channels) ---------- */
+/* V3 look: cool paper background, navy ink, burnt-orange accent, brown hall banner. */
 :root {
-  --bg: 247 245 240; --card: 255 255 255; --card2: 250 248 243; --line: 232 227 218;
-  --ink: 28 25 23; --mute: 87 83 78; --faint: 120 113 108;
-  --acc: 180 83 9; --acc-fg: 146 64 14; --acc-bg: 255 247 230; --acc-bd: 252 211 140; --on-acc: 255 255 255;
+  --bg: 248 249 251; --card: 255 255 255; --card2: 248 250 252; --line: 226 232 240;
+  --ink: 15 23 42; --mute: 71 85 105; --faint: 94 108 130;
+  --acc: 176 90 28; --acc-fg: 124 58 18; --acc-bg: 255 251 235; --acc-bd: 253 230 138; --on-acc: 255 255 255; --seat: 254 243 199;
+  --hb1: 128 63 22; --hb2: 156 57 22;
   --ok: 5 150 105; --ok-bg: 236 253 245; --ok-fg: 6 95 70; --ok-bd: 167 243 208;
   --bad: 225 29 72; --bad-bg: 255 241 242; --bad-fg: 159 18 57; --bad-bd: 254 205 211;
   --warn: 234 88 12; --warn-bg: 255 247 237; --warn-fg: 154 52 18; --warn-bd: 254 215 170;
@@ -27,9 +29,10 @@
 }
 html.dark {
   color-scheme: dark;
-  --bg: 15 13 11; --card: 28 25 23; --card2: 37 33 29; --line: 60 53 47;
-  --ink: 245 240 232; --mute: 191 182 172; --faint: 150 141 131;
-  --acc: 245 158 11; --acc-fg: 252 211 77; --acc-bg: 52 34 9; --acc-bd: 120 72 14; --on-acc: 28 25 23;
+  --bg: 17 14 12; --card: 29 25 22; --card2: 38 33 29; --line: 62 55 48;
+  --ink: 246 240 232; --mute: 203 194 183; --faint: 160 150 139;
+  --acc: 226 125 40; --acc-fg: 253 196 130; --acc-bg: 52 34 14; --acc-bd: 120 72 24; --on-acc: 25 18 12; --seat: 74 48 16;
+  --hb1: 62 36 20; --hb2: 96 40 20;
   --ok: 16 185 129; --ok-bg: 7 44 33; --ok-fg: 110 231 183; --ok-bd: 6 95 70;
   --bad: 244 63 94; --bad-bg: 60 14 24; --bad-fg: 253 164 175; --bad-bd: 136 19 55;
   --warn: 249 115 22; --warn-bg: 58 28 10; --warn-fg: 253 186 116; --warn-bd: 124 45 18;
@@ -47,10 +50,16 @@ html.dark {
 }
 
 @layer components {
+  /* Surfaces: .sec is the big white section card every tab sits in; .card is an inner card. */
+  .sec { @apply bg-card border border-line rounded-3xl shadow-card p-3.5 sm:p-5; }
+  .sec-t { @apply text-[19px] font-extrabold leading-tight tracking-tight sm:text-[22px]; }
+  .sec-s { @apply mt-0.5 text-[13px] text-mute sm:text-sm; }
   .card { @apply bg-card border border-line rounded-2xl shadow-xs; }
-  .card-tint { @apply bg-card2 border border-line rounded-xl; }
+  .card-tint { @apply bg-card2 border border-line rounded-2xl; }
+  .panel { @apply bg-card2 border border-line rounded-2xl p-3; }
+  .note { @apply bg-card border border-line rounded-xl px-3 py-2 text-[13px]; }
 
-  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 min-h-[40px] text-[13px] font-semibold leading-none transition select-none whitespace-nowrap border border-transparent active:scale-[.97] disabled:opacity-45 disabled:pointer-events-none; }
+  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 min-h-[40px] text-[13px] font-bold leading-none transition select-none whitespace-nowrap border border-transparent active:scale-[.97] disabled:opacity-45 disabled:pointer-events-none; }
   .btn-p { @apply bg-acc text-acc-on hover:brightness-110 shadow-xs; }
   .btn-d { @apply bg-ink text-bg hover:opacity-90; }
   .btn-s { @apply bg-card text-ink border-line hover:bg-card2; }
@@ -62,11 +71,12 @@ html.dark {
   .btn-wa { background: #15803d; color: #fff; }
   .btn-wa:hover { filter: brightness(1.08); }
   html.dark .btn-wa { background: #16a34a; }
-  .btn-sm { @apply min-h-[34px] px-2.5 text-xs rounded-lg; }
+  .btn-wao { @apply bg-card border-ok-bd text-ok-fg hover:bg-ok-bg; }
+  .btn-sm { @apply min-h-[36px] px-3 text-xs rounded-xl; }
   .btn-xs { @apply min-h-[28px] px-2 text-[11px] rounded-lg gap-1; }
   .btn-block { @apply w-full; }
 
-  .chip { @apply inline-flex items-center gap-1 rounded-full px-2 py-[3px] text-[11px] font-semibold leading-tight border border-transparent whitespace-nowrap; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-[3px] text-xs font-bold leading-tight border border-transparent whitespace-nowrap; }
   .chip-ok { @apply bg-ok-bg text-ok-fg border-ok-bd; }
   .chip-bad { @apply bg-bad-bg text-bad-fg border-bad-bd; }
   .chip-warn { @apply bg-warn-bg text-warn-fg border-warn-bd; }
@@ -74,35 +84,49 @@ html.dark {
   .chip-acc { @apply bg-acc-bg text-acc-fg border-acc-bd; }
   .chip-mute { @apply bg-card2 text-mute border-line; }
   .chip-ink { @apply bg-ink text-bg; }
+  .chip-seat { background: rgb(var(--seat)); color: rgb(var(--acc-fg)); }
 
-  .field { @apply w-full rounded-xl border border-line bg-card px-3 min-h-[40px] text-sm text-ink placeholder:text-faint outline-none transition focus:border-acc focus:ring-2 focus:ring-acc/25; }
-  textarea.field { @apply py-2 min-h-[72px]; }
+  .field { @apply w-full rounded-2xl border border-line bg-card px-3.5 min-h-[44px] text-sm text-ink placeholder:text-faint outline-none transition focus:border-acc focus:ring-2 focus:ring-acc/25; }
+  textarea.field { @apply py-2.5 min-h-[76px]; }
   select.field { @apply pr-8; }
-  .field-sm { @apply min-h-[34px] text-xs rounded-lg px-2.5; }
-  .lbl { @apply block text-[11px] font-semibold text-mute mb-1; }
+  .field-sm { @apply min-h-[36px] text-xs rounded-xl px-2.5; }
+  .lbl { @apply block text-[11px] font-bold text-mute mb-1; }
 
-  .seg { @apply inline-flex rounded-xl bg-card2 border border-line p-0.5 gap-0.5; }
-  .seg > button { @apply px-3 py-1.5 rounded-[10px] text-xs font-semibold text-mute transition; }
+  .seg { @apply inline-flex rounded-2xl bg-card2 border border-line p-1 gap-1; }
+  .seg > button { @apply px-3.5 py-2 rounded-xl text-[13px] font-bold text-mute transition; }
   .seg > button.on { @apply bg-ink text-bg shadow-xs; }
 
-  .fchip { @apply inline-flex items-center gap-1 shrink-0 rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs font-semibold text-mute transition hover:bg-card2; }
+  /* Filter chips: soft tint per meaning, dark fill when selected (the V3 pill row). */
+  .fchip { @apply inline-flex items-center gap-1.5 shrink-0 rounded-full border border-line bg-card2 px-3.5 py-2 text-[13px] font-bold leading-none text-mute transition active:scale-[.97]; }
+  .fchip.t-ok { @apply bg-ok-bg text-ok-fg border-ok-bd; }
+  .fchip.t-bad { @apply bg-bad-bg text-bad-fg border-bad-bd; }
+  .fchip.t-warn { @apply bg-warn-bg text-warn-fg border-warn-bd; }
+  .fchip.t-info { @apply bg-info-bg text-info-fg border-info-bd; }
+  .fchip.t-acc { @apply bg-acc-bg text-acc-fg border-acc-bd; }
+  .fchip.t-sky { background: #f0f9ff; color: #075985; border-color: #bae6fd; }
+  html.dark .fchip.t-sky { background: #0c2638; color: #7dd3fc; border-color: #075985; }
   .fchip.on { @apply bg-ink text-bg border-ink; }
 
   .sheet-wrap { @apply fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 animate-fade; backdrop-filter: blur(2px); }
-  .sheet { @apply bg-card text-ink w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain p-5 animate-up; padding-bottom: max(1.25rem, var(--sab)); }
+  .sheet { @apply bg-card text-ink w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain p-5 animate-up; padding-bottom: max(1.25rem, var(--sab)); }
   .sheet.wide { @apply sm:max-w-3xl; }
   .sheet.xl { @apply sm:max-w-5xl; }
   .grab { @apply mx-auto mb-3 h-1 w-10 rounded-full bg-line sm:hidden; }
 
-  .stat { @apply rounded-xl border p-2.5; }
-  .row { @apply rounded-xl border border-line bg-card2 p-3; }
-  .h-title { @apply text-base font-extrabold tracking-tight; }
+  .stat { @apply rounded-2xl border p-3.5; }
+  .row { @apply rounded-2xl border border-line bg-card2 p-3; }
+  .h-title { @apply text-xl font-extrabold tracking-tight; }
   .muted { @apply text-xs text-mute; }
   .kbd { @apply rounded border border-line bg-card2 px-1.5 text-[10px] font-semibold text-mute; }
+  .ttl-sm { @apply text-[11px] font-extrabold uppercase tracking-wide text-acc-fg; }
 
-  .navbtn { @apply flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-semibold text-faint transition relative; }
-  .navbtn.on { @apply text-acc-fg; }
-  .navbtn.on::before { content: ''; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 4px 4px; background: rgb(var(--acc)); }
+  /* Hall banner (the brown gradient header) */
+  .hb { background: linear-gradient(110deg, rgb(var(--hb1)), rgb(var(--hb2))); }
+  .hb-tile { @apply relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/15 text-white transition hover:bg-white/25 active:scale-95; }
+  .hb-btn { @apply inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-extrabold shadow-sm transition active:scale-95; background: #fff; color: #7c3a12; }
+
+  .navbtn { @apply relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold text-faint transition active:scale-95; }
+  .navbtn.on { @apply bg-acc-bg text-acc-fg; }
 
   .bar-bg { @apply relative h-1.5 w-full overflow-hidden rounded-full bg-line; }
   .skel { @apply animate-pulse rounded-lg bg-line; }

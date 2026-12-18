@@ -18,7 +18,7 @@ module.exports = {
         acc: { ...tone('acc'), on: v('on-acc') },
         ok: tone('ok'), bad: tone('bad'), warn: tone('warn'), info: tone('info'),
       },
-      boxShadow: { xs: '0 1px 1px rgb(0 0 0 / .04)' },
+      boxShadow: { xs: '0 1px 1px rgb(15 23 42 / .04)', card: '0 1px 2px rgb(15 23 42 / .04), 0 10px 28px -14px rgb(15 23 42 / .14)', nav: '0 10px 32px -6px rgb(15 23 42 / .28)' },
       keyframes: {
         up: { from: { transform: 'translateY(18px)', opacity: 0 }, to: { transform: 'none', opacity: 1 } },
         fade: { from: { opacity: 0 }, to: { opacity: 1 } },
