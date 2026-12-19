@@ -23,7 +23,8 @@ function render() {
   const byCat = Object.entries(exp.reduce((m, e) => { m[e.service] = (m[e.service] || 0) + e.amount; return m; }, {})).sort((a, b) => b[1] - a[1]), expTotal = sum(exp, (e) => e.amount), maxCat = byCat[0] ? byCat[0][1] : 1;
   const byAdmin = Object.entries(shifts.reduce((m, s) => { m[s.name] = (m[s.name] || 0) + s.hours; return m; }, {}));
   const closes = Object.values(S.dayClose).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7), years = yearOptions();
-  return html`<div class="space-y-3">
+  return html`<section class="sec space-y-3">
+    <div><h2 class="sec-t">Calendar, Cleaner &amp; Day Close</h2><p class="sec-s">Cleaner attendance, expenses, reminders and the daily cash count, day by day.</p></div>
     <div class="flex items-center gap-2"><button class="btn btn-s btn-sm !px-2.5" data-act="calMonth" data-d="-1" aria-label="Previous month">${ic('chevron-left', 18)}</button>
       <div class="flex min-w-0 flex-1 gap-2"><select class="field field-sm" data-change="calSelMonth" aria-label="Month">${Array.from({ length: 12 }, (_, i) => html`<option value="${pad(i + 1)}" ${Number(ym.slice(5)) === i + 1 ? 'selected' : ''}>${ymLabelFull(`2000-${pad(i + 1)}`).split(' ')[0]}</option>`)}</select>
       <select class="field field-sm !w-24" data-change="calSelYear" aria-label="Year">${years.map((y) => html`<option ${Number(ym.slice(0, 4)) === y ? 'selected' : ''}>${y}</option>`)}</select></div>
@@ -39,7 +40,7 @@ function render() {
       <div class="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-semibold text-mute"><span><i class="mr-1 inline-block h-2 w-2 rounded-full bg-ok"></i>Cleaner</span><span><i class="mr-1 inline-block h-2 w-2 rounded-full bg-bad"></i>Expense</span><span><i class="mr-1 inline-block h-2 w-2 rounded-full bg-warn"></i>Reminder</span><span><i class="mr-1 inline-block h-2 w-2 rounded-sm bg-info"></i>Day closed</span><span class="text-ok-fg">₹ received</span></div></div>
     ${byCat.length ? html`${sectionTitle('Expenses by category')}<div class="card space-y-2.5 p-3.5">${byCat.map(([c, v]) => html`<div><div class="flex justify-between text-[13px]"><span class="font-semibold">${c}</span>${rupee(v)}</div><div class="bar-bg mt-1"><div class="absolute inset-y-0 left-0 rounded-full bg-bad/70" style="width:${(v / maxCat) * 100}%"></div></div></div>`)}</div>` : ''}
     ${closes.length ? html`${sectionTitle('Recent day closes')}<div class="card divide-y divide-line">${closes.map((c) => html`<button class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left" data-act="openDay" data-date="${c.date}"><span class="text-[13px] font-semibold">${fmtDay(c.date)}</span><span class="muted flex-1">counted ${inr(c.counted)}</span>${c.diff === 0 ? html`<span class="chip chip-ok">Balanced</span>` : html`<span class="chip ${c.diff < 0 ? 'chip-bad' : 'chip-info'}">${c.diff < 0 ? 'Short' : 'Over'} ${inr(Math.abs(c.diff))}</span>`}</button>`)}</div>` : ''}
-    <button class="btn btn-s btn-block" data-act="printReport" data-ym="${ym}">${ic('printer', 16)}Monthly report (print or PDF)</button></div>`;
+    <button class="btn btn-s btn-block" data-act="printReport" data-ym="${ym}">${ic('printer', 16)}Monthly report (print or PDF)</button></section>`;
 }
 
 /* ---------- day sheet ---------- */

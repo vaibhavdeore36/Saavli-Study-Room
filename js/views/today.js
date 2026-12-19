@@ -53,10 +53,9 @@ function render() {
   const att = S.attendance[today] || {}, here = Object.keys(att).filter((k) => k !== '_done').length, hr = new Date().getHours();
   const hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening', items = attention();
   const recent = S.activity.slice(0, 6);
-  return html`<div class="space-y-1">
-    <div class="px-1 pb-1"><div class="text-xl font-extrabold tracking-tight">${hello}, ${S.settings.actingAs}</div>
-      <div class="muted">${live.isOpen ? `${plural(live.occupied, 'seat')} expected right now · ${here} checked in today` : 'The hall is closed right now'}</div></div>
-    <div class="grid grid-cols-2 gap-2 lg:grid-cols-4">
+  return html`<section class="sec">
+    <h2 class="sec-t">${hello}, ${S.settings.actingAs}</h2><p class="sec-s">${live.isOpen ? `${plural(live.occupied, 'seat')} expected right now · ${here} checked in today` : 'The hall is closed right now'}</p>
+    <div class="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
       ${statTile('In the hall today', html`${here}<span class="text-sm font-bold text-mute"> / ${live.scheduled.length || hs.active}</span>`, live.isOpen ? 'checked in vs expected now' : 'checked in today')}
       ${statTile('Collected today', rupee(cf.totalIn), cf.count ? `${plural(cf.count, 'receipt')} · cash ${inr(cf.cashIn)}` : 'No receipts yet', 'border-ok-bd bg-ok-bg')}
       ${statTile('This month', html`${mo.due ? Math.round((mo.got / mo.due) * 100) : 0}%`, html`${rupee(mo.got)} of ${rupee(mo.due)}`)}
@@ -70,7 +69,7 @@ function render() {
     ${sectionTitle('Hall right now', html`<button class="btn btn-g btn-xs" data-act="goTab" data-tab="seats">Open seats ${ic('chevron-right', 13)}</button>`)}
     <div class="card p-3">${hallMap(live.hour)}<div class="mt-3 flex items-center gap-3 text-xs text-mute"><span>${hs.util}% of seat-hours sold</span><span>·</span><span>${plural(hs.emptySeats, 'seat')} totally free</span><span>·</span><span>${hs.shared} shared</span></div></div>
     ${recent.length ? html`${sectionTitle('Recent activity')}<div class="card divide-y divide-line">${recent.map((a) => html`<div class="flex items-start gap-3 px-3.5 py-2.5"><span class="mt-0.5 text-faint">${ic(a.type === 'pay' ? 'indian-rupee' : a.type === 'admit' ? 'user-plus' : a.type === 'leave' ? 'door-open' : 'history', 15)}</span><div class="min-w-0 flex-1 text-[13px]">${a.text}</div><div class="shrink-0 text-[11px] text-faint">${fmtDay(dstr(new Date(a.t)))}</div></div>`)}</div>` : ''}
-  </div>`;
+  </section>`;
 }
 
 register({

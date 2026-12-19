@@ -51,7 +51,7 @@ function paintHeader() {
   const v = VIEWS.find((x) => x.id === tab), lockOn = !!S.settings.lock, dark = document.documentElement.classList.contains('dark'), { open, close } = cfg();
   const dot = !meta.dbOk ? ['bg-bad', 'Browser storage is restricted'] : backupDue() ? ['bg-amber-400', 'A backup is due'] : ['bg-emerald-400', 'Everything is saved on this device'];
   $('#hdr').innerHTML = String(html`<div class="mx-auto max-w-6xl px-2 pt-2 sm:px-4"><div class="hb flex items-center gap-2.5 rounded-3xl px-3 py-2.5 text-white shadow-card sm:gap-3 sm:px-4">
-    <button class="hb-tile !h-10 !w-10 sm:!h-11 sm:!w-11 !rounded-2xl lg:hidden ${lockOn ? 'max-sm:hidden' : ''}" data-act="goTab" data-tab="today" aria-label="Go to Today">${ic('book-open', 22)}</button>
+    <button class="hb-tile !h-10 !w-10 sm:!h-11 sm:!w-11 !rounded-2xl max-[380px]:hidden lg:hidden ${lockOn ? 'max-sm:hidden' : ''}" data-act="goTab" data-tab="today" aria-label="Go to Today">${ic('book-open', 22)}</button>
     <div class="min-w-0 flex-1 lg:hidden"><h1 class="truncate text-base font-extrabold leading-tight sm:text-lg">${S.settings.hallName}</h1><div class="truncate text-[11.5px] text-white/80 sm:text-xs">${S.settings.hallLocation} • ${plural(S.settings.totalSeats, 'Seat')}<span class="hidden sm:inline"> • ${hourLabel(open)} – ${hourLabel(close)}</span></div></div>
     <div class="hidden min-w-0 flex-1 lg:block"><h1 class="truncate text-lg font-extrabold leading-tight">${v.label}</h1><div class="truncate text-xs text-white/80">${fmtLong(todayStr())}</div></div>
     <div class="flex shrink-0 items-center gap-1.5">
