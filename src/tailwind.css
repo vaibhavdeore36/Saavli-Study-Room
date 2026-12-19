@@ -90,6 +90,7 @@ html.dark {
   textarea.field { @apply py-2.5 min-h-[76px]; }
   select.field { @apply pr-8; }
   .field-sm { @apply min-h-[36px] text-xs rounded-xl px-2.5; }
+  select.field-sm { @apply pr-6; }
   .lbl { @apply block text-[11px] font-bold text-mute mb-1; }
 
   .seg { @apply inline-flex rounded-2xl bg-card2 border border-line p-1 gap-1; }
