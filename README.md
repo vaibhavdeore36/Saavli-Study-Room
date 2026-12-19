@@ -82,3 +82,7 @@ Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every chan
 - WhatsApp messages open WhatsApp with the text filled in. You tap send, the app cannot send on its own.
 - The UPI QR requests an exact amount, but the app cannot see whether the payment arrived. Confirm in your UPI app, then record it.
 - Browsers can clear storage of sites that are never installed. Install the app and keep backups.
+
+## Roadmap
+
+`docs/ENTERPRISE-ROADMAP.md` holds the latest review of the app, the gaps between it and an enterprise-grade tool, and a backlog of ideas with impact and effort for each.
