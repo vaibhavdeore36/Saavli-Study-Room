@@ -51,6 +51,8 @@ function paintSheet(fresh) {
   }
   const top = sh.scrollTop; sh.className = `sheet ${cur.size}`;
   sh.innerHTML = String(html`<div class="grab"></div>${body}`);
+  // the dialog is named by its title (sheetHead), or by a plain fallback
+  if (sh.querySelector('#sheetTitle')) { sh.setAttribute('aria-labelledby', 'sheetTitle'); sh.removeAttribute('aria-label'); } else { sh.setAttribute('aria-label', 'Details'); sh.removeAttribute('aria-labelledby'); }
   if (!fresh) sh.scrollTop = top;
   if (fresh) { const af = sh.querySelector('[autofocus]'); (af || sh).focus({ preventScroll: true }); }
 }
@@ -138,7 +140,7 @@ try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', appl
 
 /* ---------- Small components ---------- */
 export const hue = (s) => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
-export const avatar = (name, size = 36) => html`<span class="inline-flex shrink-0 select-none items-center justify-center rounded-full font-bold text-white" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.38)}px;background:hsl(${hue(name)} 42% 36%)">${initials(name)}</span>`;
+export const avatar = (name, size = 36) => html`<span class="inline-flex shrink-0 select-none items-center justify-center rounded-full font-bold text-white" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.38)}px;background:hsl(${hue(name)} 42% 31%)">${initials(name)}</span>`;
 export const seatPill = (n, cls = '') => html`<span class="inline-flex min-w-[28px] items-center justify-center rounded-lg bg-ink px-1.5 py-0.5 text-[11px] font-extrabold text-bg ${cls}">#${n}</span>`;
 
 export function feeChip(s) {
@@ -150,11 +152,21 @@ export function feeChip(s) {
 }
 
 export const empty = (icon, title, text = '', cta = '') => html`<div class="flex flex-col items-center px-6 py-10 text-center"><div class="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-card2 text-faint">${ic(icon, 26)}</div><div class="text-sm font-bold">${title}</div>${text ? html`<p class="muted mt-1 max-w-xs">${text}</p>` : ''}${cta ? html`<div class="mt-4">${cta}</div>` : ''}</div>`;
-export const sheetHead = (title, sub = '', right = '', titleCls = '') => html`<div class="mb-4 flex items-start gap-2">${cur && cur.prev ? html`<button class="btn btn-g btn-sm -ml-2 !px-2" data-act="sheetBack" aria-label="Back">${ic('arrow-left', 18)}</button>` : ''}<div class="min-w-0 flex-1"><h2 class="h-title truncate ${titleCls}">${title}</h2>${sub ? html`<div class="muted mt-0.5">${sub}</div>` : ''}</div>${right}<button class="btn btn-g btn-sm !px-2" data-act="closeSheet" aria-label="Close">${ic('x', 18)}</button></div>`;
-export const field = (label, control, hint = '', cls = '') => html`<div class="${cls}"><label class="lbl">${label}</label>${control}${hint ? html`<div class="mt-1 text-[11px] text-faint">${hint}</div>` : ''}</div>`;
+export const sheetHead = (title, sub = '', right = '', titleCls = '') => html`<div class="mb-4 flex items-start gap-2">${cur && cur.prev ? html`<button class="btn btn-g btn-sm -ml-2 !px-2" data-act="sheetBack" aria-label="Back">${ic('arrow-left', 18)}</button>` : ''}<div class="min-w-0 flex-1"><h2 id="sheetTitle" class="h-title truncate ${titleCls}">${title}</h2>${sub ? html`<div class="muted mt-0.5">${sub}</div>` : ''}</div>${right}<button class="btn btn-g btn-sm !px-2" data-act="closeSheet" aria-label="Close">${ic('x', 18)}</button></div>`;
+let fieldSeq = 0;
+/** A labelled control. The label is tied to the first input, select or textarea in `control`, so screen readers announce it. */
+export const field = (label, control, hint = '', cls = '') => {
+  const markup = Array.isArray(control) ? control.map(String).join('') : String(control);
+  let forId = '';
+  const body = markup.replace(/<(input|select|textarea)\b([^>]*)>/i, (m, tag, attrs) => {
+    const own = attrs.match(/\sid="([^"]+)"/); if (own) { forId = own[1]; return m; }
+    forId = `fld-${++fieldSeq}`; return `<${tag} id="${forId}"${attrs}>`;
+  });
+  return html`<div class="${cls}"><label class="lbl" ${raw(forId ? `for="${forId}"` : '')}>${label}</label>${raw(body)}${hint ? html`<div class="mt-1 text-[11px] text-faint">${hint}</div>` : ''}</div>`;
+};
 export const options = (list, selected) => list.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return html`<option value="${v}" ${String(v) === String(selected) ? 'selected' : ''}>${l}</option>`; });
-export const hourSelect = (name, isEnd, selected, extra = '') => { const { open, close } = cfg(); return html`<select name="${name}" class="field field-sm" ${raw(extra)}>${hourOptions(open, close, isEnd, selected).map((o) => html`<option value="${o.v}" ${o.sel ? 'selected' : ''}>${o.label}</option>`)}</select>`; };
-export const seatSelect = (name, selected, extra = '') => html`<select name="${name}" class="field field-sm" ${raw(extra)}>${Array.from({ length: cfg().seats }, (_, i) => html`<option value="${i + 1}" ${i + 1 === Number(selected) ? 'selected' : ''}>Seat ${i + 1}</option>`)}</select>`;
+export const hourSelect = (name, isEnd, selected, extra = '') => { const { open, close } = cfg(); return html`<select name="${name}" class="field field-sm" ${raw(/aria-label=/.test(extra) ? '' : `aria-label="${isEnd ? 'To time' : 'From time'}"`)} ${raw(extra)}>${hourOptions(open, close, isEnd, selected).map((o) => html`<option value="${o.v}" ${o.sel ? 'selected' : ''}>${o.label}</option>`)}</select>`; };
+export const seatSelect = (name, selected, extra = '') => html`<select name="${name}" class="field field-sm" ${raw(/aria-label=/.test(extra) ? '' : 'aria-label="Seat"')} ${raw(extra)}>${Array.from({ length: cfg().seats }, (_, i) => html`<option value="${i + 1}" ${i + 1 === Number(selected) ? 'selected' : ''}>Seat ${i + 1}</option>`)}</select>`;
 export const kv = (k, v) => html`<div class="flex items-baseline justify-between gap-3 py-1.5 text-[13px]"><span class="text-mute">${k}</span><span class="text-right font-semibold">${v}</span></div>`;
 
 export async function copyText(text, okMsg = 'Copied to clipboard') {

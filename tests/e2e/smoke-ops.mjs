@@ -1,0 +1,14 @@
+import { launch, URL_, SP, summary, step, pageToday } from './lib.mjs';
+const { b, pg, errs } = await launch({ w: 390, h: 1400 });
+const DAY = await pageToday(pg);
+await pg.goto(URL_, { waitUntil: 'networkidle' });
+await pg.evaluate(async () => { const { buildDemo } = await import('./js/demo.js'); const { replaceState } = await import('./js/store.js'); replaceState(buildDemo()); const { closeSheet } = await import('./js/ui.js'); closeSheet(); });
+const act = (a, d = {}) => pg.evaluate(async ([a, d]) => { const m = await import('./js/ui.js'); m.actions[a](d); }, [a, d]);
+await step('calendar tab', async () => { await pg.click('#bnav [data-tab=calendar]'); await pg.waitForSelector('[data-act=openDay]'); await pg.screenshot({ path: `${SP}/cal.png` }); });
+await step('day sheet', async () => { await pg.click(`[data-act=openDay][data-date="${DAY}"]`); await pg.waitForSelector('form[data-form=calExpense]'); await pg.waitForTimeout(200); await pg.screenshot({ path: `${SP}/cal_day.png` }); });
+await step('add expense', async () => { await pg.fill('form[data-form=calExpense] input[name=amount]', '450'); await pg.click('form[data-form=calExpense] button'); await pg.waitForTimeout(300); const n = await pg.evaluate((d) => (window.saavli.S.calendarLogs[d].expenses || []).length, DAY); if (n < 1) throw new Error('no expense'); });
+await step('day close', async () => { await act('openDayClose', { date: DAY }); await pg.waitForSelector('form[data-form=dayClose]'); await pg.fill('form[data-form=dayClose] input[name=counted]', '1000'); await pg.screenshot({ path: `${SP}/dayclose.png` }); await pg.click('form[data-form=dayClose] > button'); await pg.waitForTimeout(300); if (!(await pg.evaluate(() => !!window.saavli.S.dayClose['2026-12-16']))) throw new Error('not closed'); });
+await step('roll call', async () => { await pg.evaluate(() => document.querySelector('#sheetRoot [data-act=closeSheet]').click()); await act('rollCall', {}); await pg.waitForSelector('[data-act=rcMark]'); await pg.screenshot({ path: `${SP}/rollcall.png` }); const before = await pg.evaluate(() => Object.keys(window.saavli.S.attendance[new Date().toLocaleDateString('en-CA')]).length); await pg.click('[data-act=rcMark] >> nth=0'); await pg.waitForTimeout(200); const after = await pg.evaluate(() => Object.keys(window.saavli.S.attendance[new Date().toLocaleDateString('en-CA')]).length); if (before === after) throw new Error('mark did not change'); });
+await step('ghost radar', async () => { await pg.click('[data-act=rcTab][data-tab=radar]'); await pg.waitForTimeout(200); await pg.screenshot({ path: `${SP}/radar.png` }); });
+await step('message studio', async () => { await pg.evaluate(() => document.querySelector('#sheetRoot [data-act=closeSheet]').click()); await act('msgStudio', { tpl: 'arrears', ids: '@arrears' }); await pg.waitForSelector('[data-act=msgSend]'); await pg.screenshot({ path: `${SP}/msg.png` }); });
+summary(errs); await b.close();

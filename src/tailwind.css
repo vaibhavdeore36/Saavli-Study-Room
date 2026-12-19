@@ -70,7 +70,6 @@ html.dark {
   .btn-acc { @apply bg-acc-bg text-acc-fg border-acc-bd hover:brightness-95; }
   .btn-wa { background: #15803d; color: #fff; }
   .btn-wa:hover { filter: brightness(1.08); }
-  html.dark .btn-wa { background: #16a34a; }
   .btn-wao { @apply bg-card border-ok-bd text-ok-fg hover:bg-ok-bg; }
   .btn-sm { @apply min-h-[36px] px-3 text-xs rounded-xl; }
   .btn-xs { @apply min-h-[28px] px-2 text-[11px] rounded-lg gap-1; }

@@ -9,7 +9,10 @@
     "build:css": "tailwindcss -c tailwind.config.js -i src/tailwind.css -o css/styles.css --minify",
     "build:icons": "node tools/gen-icons.mjs",
     "build:icons-png": "node tools/make-pwa-icons.mjs",
-    "build:screenshots": "node tools/make-screenshots.mjs"
+    "build:screenshots": "node tools/make-screenshots.mjs",
+    "test:unit": "node --test",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "test:all": "npm run test:unit && npm run test:e2e"
   },
   "keywords": [],
   "author": "",

@@ -1,0 +1,772 @@
+{
+ "state": {
+  "activity": [
+   {
+    "by": "Vaibhav",
+    "id": "act#13",
+    "ref": null,
+    "t": "2026-12-19T04:53:00.000Z",
+    "text": "Deleted Temp Student",
+    "type": "delete"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#14",
+    "ref": "stu#9",
+    "t": "2026-12-19T04:53:00.000Z",
+    "text": "Admitted Temp Student — #7 6:00 AM – 10:00 AM",
+    "type": "admit"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#15",
+    "ref": "stu#3",
+    "t": "2026-12-19T04:51:00.000Z",
+    "text": "Bala Menon rejoined",
+    "type": "rejoin"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#16",
+    "ref": "stu#3",
+    "t": "2026-12-19T04:50:00.000Z",
+    "text": "Bala Menon left ()",
+    "type": "leave"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#17",
+    "ref": null,
+    "t": "2026-12-19T04:49:00.000Z",
+    "text": "Payment details updated",
+    "type": "settings"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#18",
+    "ref": null,
+    "t": "2026-12-19T04:48:00.000Z",
+    "text": "Day closed 2026-12-18: counted ₹380 vs expected ₹400",
+    "type": "close"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#19",
+    "ref": null,
+    "t": "2026-12-19T04:47:00.000Z",
+    "text": "Expense ₹150 — Stationery",
+    "type": "expense"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#20",
+    "ref": null,
+    "t": "2026-12-19T04:47:00.000Z",
+    "text": "Expense ₹2,400 — Electricity / AC",
+    "type": "expense"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#21",
+    "ref": null,
+    "t": "2026-12-19T04:44:00.000Z",
+    "text": "Waitlist: Esha Joshi (6:00 AM – 2:00 PM)",
+    "type": "wait"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#22",
+    "ref": null,
+    "t": "2026-12-19T04:43:00.000Z",
+    "text": "Waitlist: Dev Patil (8:00 AM – 12:00 PM)",
+    "type": "wait"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#23",
+    "ref": "stu#1",
+    "t": "2026-12-19T04:42:00.000Z",
+    "text": "Edited profile of Chitra Rao",
+    "type": "edit"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#24",
+    "ref": null,
+    "t": "2026-12-19T04:41:00.000Z",
+    "text": "Repack applied: 1 move",
+    "type": "move"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#25",
+    "ref": "stu#6",
+    "t": "2026-12-19T04:40:00.000Z",
+    "text": "Asha Kulkarni: removed a slot",
+    "type": "move"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#26",
+    "ref": "stu#6",
+    "t": "2026-12-19T04:39:00.000Z",
+    "text": "Asha Kulkarni → #4 6:00 PM – 8:00 PM",
+    "type": "move"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#27",
+    "ref": "stu#6",
+    "t": "2026-12-19T04:38:00.000Z",
+    "text": "Asha Kulkarni: added slot #3 6:00 PM – 8:00 PM",
+    "type": "move"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#28",
+    "ref": "stu#6",
+    "t": "2026-12-19T04:37:00.000Z",
+    "text": "Fee of Asha Kulkarni set to ₹700 from 2026-12",
+    "type": "edit"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#29",
+    "ref": "stu#6",
+    "t": "2026-12-19T04:36:00.000Z",
+    "text": "₹1,500 from Asha Kulkarni (UPI) — Dec 2026 – Jan 2027",
+    "type": "pay"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#30",
+    "ref": "stu#3",
+    "t": "2026-12-19T04:35:00.000Z",
+    "text": "₹500 from Bala Menon (Bank) — Nov 2026",
+    "type": "pay"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#31",
+    "ref": "stu#3",
+    "t": "2026-12-19T04:34:00.000Z",
+    "text": "Voided receipt SR-00003 of Bala Menon (Entered twice)",
+    "type": "void"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#32",
+    "ref": "stu#3",
+    "t": "2026-12-19T04:33:00.000Z",
+    "text": "₹1,600 from Bala Menon (Cash) — Nov 2026 – Dec 2026",
+    "type": "pay"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#33",
+    "ref": "stu#1",
+    "t": "2026-12-19T04:32:00.000Z",
+    "text": "Admitted Chitra Rao — #2 6:00 AM – 11:00 PM",
+    "type": "admit"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#34",
+    "ref": "stu#3",
+    "t": "2026-12-19T04:31:00.000Z",
+    "text": "Admitted Bala Menon — #1 2:00 PM – 6:00 PM",
+    "type": "admit"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#35",
+    "ref": "stu#6",
+    "t": "2026-12-19T04:30:00.000Z",
+    "text": "Admitted Asha Kulkarni — #1 8:00 AM – 12:00 PM",
+    "type": "admit"
+   }
+  ],
+  "attendance": {
+   "2026-12-18": {
+    "_done": true,
+    "stu#6": "10:16"
+   },
+   "2026-12-19": {
+    "stu#1": "10:16",
+    "stu#6": "10:16"
+   }
+  },
+  "calendarLogs": {
+   "2026-12-18": {
+    "adminLogs": [],
+    "cleanerPresent": false,
+    "expenses": [],
+    "reminders": [],
+    "servicesDone": []
+   },
+   "2026-12-19": {
+    "adminLogs": [],
+    "cleanerPresent": true,
+    "expenses": [
+     {
+      "amount": 2400,
+      "by": "Vaibhav",
+      "id": "exp#11",
+      "mode": "UPI",
+      "note": "December bill",
+      "service": "Electricity / AC"
+     }
+    ],
+    "reminders": [
+     {
+      "actionNote": "asked for Monday",
+      "done": true,
+      "id": "rem#12",
+      "text": "Call electrician"
+     }
+    ],
+    "servicesDone": []
+   }
+  },
+  "cleanerServices": [
+   "Hall Sweeping & Mopping",
+   "Washrooms Sanitization",
+   "RO Water & Filter Check",
+   "Desks & Charging Points Wipe",
+   "Newspapers Arrangement"
+  ],
+  "dayClose": {
+   "2026-12-18": {
+    "at": "2026-12-19T04:48:00.000Z",
+    "by": "Vaibhav",
+    "cashIn": 400,
+    "cashOut": 0,
+    "counted": 380,
+    "date": "2026-12-18",
+    "diff": -20,
+    "expected": 400,
+    "float": 0,
+    "note": "short by 20"
+   }
+  },
+  "expenseCategories": [
+   "Electricity / AC",
+   "Cleaner Salary",
+   "Other Maintenance"
+  ],
+  "queues": {},
+  "schema": 13,
+  "seatLog": {
+   "1": [
+    {
+     "action": "Moved out to #5",
+     "date": "2026-12-19",
+     "note": "Hall repack",
+     "period": "2:00 PM – 6:00 PM",
+     "studentId": "stu#3",
+     "studentName": "Bala Menon"
+    },
+    {
+     "action": "Admitted",
+     "date": "2026-12-19",
+     "note": "",
+     "period": "2:00 PM – 6:00 PM",
+     "studentId": "stu#3",
+     "studentName": "Bala Menon"
+    },
+    {
+     "action": "Admitted",
+     "date": "2026-12-19",
+     "note": "Early bird",
+     "period": "8:00 AM – 12:00 PM",
+     "studentId": "stu#6",
+     "studentName": "Asha Kulkarni"
+    }
+   ],
+   "2": [
+    {
+     "action": "Admitted",
+     "date": "2026-12-19",
+     "note": "",
+     "period": "6:00 AM – 11:00 PM",
+     "studentId": "stu#1",
+     "studentName": "Chitra Rao"
+    }
+   ],
+   "3": [
+    {
+     "action": "Moved out to #4",
+     "date": "2026-12-19",
+     "note": "Window seat",
+     "period": "6:00 PM – 8:00 PM",
+     "studentId": "stu#6",
+     "studentName": "Asha Kulkarni"
+    },
+    {
+     "action": "Added extra slot",
+     "date": "2026-12-19",
+     "note": "",
+     "period": "6:00 PM – 8:00 PM",
+     "studentId": "stu#6",
+     "studentName": "Asha Kulkarni"
+    }
+   ],
+   "4": [
+    {
+     "action": "Slot removed",
+     "date": "2026-12-19",
+     "note": "",
+     "period": "6:00 PM – 8:00 PM",
+     "studentId": "stu#6",
+     "studentName": "Asha Kulkarni"
+    },
+    {
+     "action": "Moved in from #3",
+     "date": "2026-12-19",
+     "note": "Window seat",
+     "period": "6:00 PM – 8:00 PM",
+     "studentId": "stu#6",
+     "studentName": "Asha Kulkarni"
+    }
+   ],
+   "5": [
+    {
+     "action": "Left library",
+     "date": "2026-12-19",
+     "note": "Exam over",
+     "period": "2:00 PM – 6:00 PM",
+     "studentId": "stu#3",
+     "studentName": "Bala Menon"
+    },
+    {
+     "action": "Moved in from #1",
+     "date": "2026-12-19",
+     "note": "Hall repack",
+     "period": "2:00 PM – 6:00 PM",
+     "studentId": "stu#3",
+     "studentName": "Bala Menon"
+    }
+   ],
+   "6": [
+    {
+     "action": "Rejoined library",
+     "date": "2026-12-19",
+     "note": "",
+     "period": "2:00 PM – 6:00 PM",
+     "studentId": "stu#3",
+     "studentName": "Bala Menon"
+    }
+   ],
+   "7": [
+    {
+     "action": "Admitted",
+     "date": "2026-12-19",
+     "note": "",
+     "period": "6:00 AM – 10:00 AM",
+     "studentId": "stu#9",
+     "studentName": "Temp Student"
+    }
+   ]
+  },
+  "seatTags": {
+   "2": [
+    "Quiet corner"
+   ]
+  },
+  "settings": {
+   "actingAs": "Vaibhav",
+   "admins": [
+    "Vaibhav",
+    "Meera"
+   ],
+   "backupFreqDays": 7,
+   "churnDays": 5,
+   "closeHour": 23,
+   "defaultLang": "en",
+   "defaultMode": "UPI",
+   "defaultMonthlyFee": 600,
+   "demo": false,
+   "feeDueDay": 10,
+   "hallLocation": "Kalyan (W)",
+   "hallName": "Test Hall",
+   "lastBackupDate": "",
+   "lock": null,
+   "openHour": 6,
+   "privacy": false,
+   "rateCard": {
+    "enabled": true,
+    "tiers": [
+     {
+      "fee": 400,
+      "upTo": 4
+     },
+     {
+      "fee": 600,
+      "upTo": 8
+     },
+     {
+      "fee": 800,
+      "upTo": 12
+     },
+     {
+      "fee": 1000,
+      "upTo": 24
+     }
+    ]
+   },
+   "receiptSeq": 5,
+   "regNo": "",
+   "templates": {},
+   "theme": "system",
+   "totalSeats": 10,
+   "upiId": "testhall@okaxis",
+   "upiName": "Test Hall",
+   "waSignature": "Saavli Study Room (Kalyan W.)"
+  },
+  "students": [
+   {
+    "address": "",
+    "createdAt": "2026-12-19",
+    "exam": "MPSC",
+    "feePlan": [
+     {
+      "fee": 1000,
+      "from": "2026-12"
+     }
+    ],
+    "id": "stu#1",
+    "lang": "mr",
+    "leftDate": "",
+    "leftReason": "",
+    "legacy": [],
+    "monthlyFee": 1000,
+    "name": "Chitra R. Rao",
+    "notes": "Prefers quiet",
+    "parentName": "Mrs Rao",
+    "parentPhone": "",
+    "payments": [
+     {
+      "alloc": {
+       "2026-12": 400
+      },
+      "amount": 400,
+      "by": "Vaibhav",
+      "date": "2026-12-18",
+      "id": "pay#2",
+      "mode": "Cash",
+      "months": [
+       "2026-12"
+      ],
+      "note": "",
+      "receiptNo": "SR-00002"
+     }
+    ],
+    "phone": "9000022222",
+    "pinned": false,
+    "priorExtra": 0,
+    "seatHistory": [],
+    "slots": [
+     {
+      "end": 23,
+      "seat": 2,
+      "start": 6
+     }
+    ],
+    "spells": [
+     {
+      "from": "2026-12",
+      "to": null
+     }
+    ],
+    "status": "ACTIVE"
+   },
+   {
+    "address": "",
+    "createdAt": "2026-12-19",
+    "exam": "CA",
+    "feePlan": [
+     {
+      "fee": 800,
+      "from": "2026-11"
+     },
+     {
+      "fee": 900,
+      "from": "2026-12"
+     }
+    ],
+    "id": "stu#3",
+    "lang": "en",
+    "leftDate": "",
+    "leftReason": "",
+    "legacy": [],
+    "monthlyFee": 900,
+    "name": "Bala Menon",
+    "notes": "",
+    "parentName": "",
+    "parentPhone": "",
+    "payments": [
+     {
+      "alloc": {
+       "2026-11": 500
+      },
+      "amount": 500,
+      "by": "Vaibhav",
+      "date": "2026-12-19",
+      "id": "pay#4",
+      "mode": "Bank",
+      "months": [
+       "2026-11"
+      ],
+      "note": "",
+      "receiptNo": "SR-00004"
+     },
+     {
+      "alloc": {
+       "2026-11": 800,
+       "2026-12": 800
+      },
+      "amount": 1600,
+      "by": "Vaibhav",
+      "date": "2026-12-18",
+      "id": "pay#5",
+      "mode": "Cash",
+      "months": [
+       "2026-11",
+       "2026-12"
+      ],
+      "note": "two months",
+      "receiptNo": "SR-00003",
+      "voidReason": "Entered twice",
+      "voided": true,
+      "voidedAt": "2026-12-19",
+      "voidedBy": "Vaibhav"
+     }
+    ],
+    "phone": "9123456780",
+    "pinned": false,
+    "priorExtra": 0,
+    "seatHistory": [
+     {
+      "date": "2026-12-19",
+      "fromSeat": 1,
+      "fromTime": "2:00 PM – 6:00 PM",
+      "note": "",
+      "reason": "Hall repack",
+      "toSeat": 5,
+      "toTime": "2:00 PM – 6:00 PM"
+     }
+    ],
+    "slots": [
+     {
+      "end": 18,
+      "seat": 6,
+      "start": 14
+     }
+    ],
+    "spells": [
+     {
+      "from": "2026-11",
+      "to": null
+     }
+    ],
+    "status": "ACTIVE"
+   },
+   {
+    "address": "",
+    "createdAt": "2026-12-19",
+    "exam": "UPSC",
+    "feePlan": [
+     {
+      "fee": 600,
+      "from": "2026-10"
+     },
+     {
+      "fee": 700,
+      "from": "2026-12"
+     }
+    ],
+    "id": "stu#6",
+    "lang": "en",
+    "leftDate": "",
+    "leftReason": "",
+    "legacy": [],
+    "monthlyFee": 700,
+    "name": "Asha Kulkarni",
+    "notes": "Early bird",
+    "parentName": "Mr Kulkarni",
+    "parentPhone": "9876500001",
+    "payments": [
+     {
+      "alloc": {
+       "2026-12": 600,
+       "2027-01": 900
+      },
+      "amount": 1500,
+      "by": "Vaibhav",
+      "date": "2026-12-19",
+      "id": "pay#7",
+      "mode": "UPI",
+      "months": [
+       "2026-12",
+       "2027-01"
+      ],
+      "note": "",
+      "receiptNo": "SR-00005"
+     },
+     {
+      "alloc": {
+       "2026-10": 600,
+       "2026-11": 600
+      },
+      "amount": 1200,
+      "by": "Vaibhav",
+      "date": "2026-11-02",
+      "id": "pay#8",
+      "mode": "UPI",
+      "months": [
+       "2026-10",
+       "2026-11"
+      ],
+      "note": "",
+      "receiptNo": "SR-00001"
+     }
+    ],
+    "phone": "9876543210",
+    "pinned": false,
+    "priorExtra": 0,
+    "seatHistory": [
+     {
+      "date": "2026-12-19",
+      "fromSeat": 3,
+      "fromTime": "6:00 PM – 8:00 PM",
+      "note": "asked nicely",
+      "reason": "Window seat",
+      "toSeat": 4,
+      "toTime": "6:00 PM – 8:00 PM"
+     }
+    ],
+    "slots": [
+     {
+      "end": 12,
+      "seat": 1,
+      "start": 8
+     }
+    ],
+    "spells": [
+     {
+      "from": "2026-10",
+      "to": null
+     }
+    ],
+    "status": "ACTIVE"
+   }
+  ],
+  "waitlist": [
+   {
+    "createdAt": "2026-12-19",
+    "end": 12,
+    "exam": "SSC Exam",
+    "followUp": "2026-12-22",
+    "id": "wl#10",
+    "lang": "hi",
+    "name": "Dev Patil",
+    "note": "wants AC vent",
+    "phone": "9811122233",
+    "start": 8,
+    "status": "ADMITTED"
+   }
+  ]
+ },
+ "derived": {
+  "cash": [
+   {
+    "bankIn": 0,
+    "cashIn": 400,
+    "cashOut": 0,
+    "count": 1,
+    "expenses": [],
+    "otherIn": 0,
+    "otherOut": 0,
+    "totalIn": 400,
+    "upiIn": 0
+   },
+   {
+    "bankIn": 500,
+    "cashIn": 0,
+    "cashOut": 0,
+    "count": 2,
+    "expenses": [
+     {
+      "amount": 2400,
+      "by": "Vaibhav",
+      "id": "exp#1",
+      "mode": "UPI",
+      "note": "December bill",
+      "service": "Electricity / AC"
+     }
+    ],
+    "otherIn": 0,
+    "otherOut": 2400,
+    "totalIn": 2000,
+    "upiIn": 1500
+   }
+  ],
+  "churn": 0,
+  "expenses": 1,
+  "fees": {
+   "Asha Kulkarni": {
+    "advance": 1,
+    "arrearMonths": [
+     "2026-12"
+    ],
+    "arrearsAmt": 100,
+    "dueAmt": 0,
+    "fee": 700,
+    "paidTill": "2027-01",
+    "status": "ARREARS",
+    "totalPaid": 2700
+   },
+   "Bala Menon": {
+    "advance": 0,
+    "arrearMonths": [
+     "2026-11",
+     "2026-12"
+    ],
+    "arrearsAmt": 1200,
+    "dueAmt": 0,
+    "fee": 900,
+    "paidTill": null,
+    "status": "ARREARS",
+    "totalPaid": 500
+   },
+   "Chitra R. Rao": {
+    "advance": 0,
+    "arrearMonths": [
+     "2026-12"
+    ],
+    "arrearsAmt": 600,
+    "dueAmt": 0,
+    "fee": 1000,
+    "paidTill": null,
+    "status": "ARREARS",
+    "totalPaid": 400
+   }
+  },
+  "hall": {
+   "active": 3,
+   "cap": 170,
+   "emptySeats": 7,
+   "fullSeats": 1,
+   "seats": 10,
+   "shared": 0,
+   "used": 25,
+   "util": 15
+  },
+  "month": {
+   "due": 2600,
+   "got": 1000
+  },
+  "payments": 4,
+  "voided": 5
+ }
+}

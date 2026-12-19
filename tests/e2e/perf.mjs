@@ -1,0 +1,32 @@
+// Speed budget: a hall 13 times the demo (650 students, 325 seats) must still render every screen quickly.
+// The budget is generous for slow CI machines; a normal laptop needs about 100 ms per screen.
+import { launch, URL_, check, summary } from './lib.mjs';
+const BUDGET_MS = 400;
+const { b, pg, errs } = await launch({ w: 390, h: 844 });
+await pg.goto(URL_, { waitUntil: 'networkidle' });
+const run = async (total) => pg.evaluate(async (N) => {
+  const { buildDemo } = await import('./js/demo.js'); const { replaceState, S } = await import('./js/store.js'); const E = await import('./js/engine.js'); const { actions } = await import('./js/ui.js');
+  const st = buildDemo();
+  if (N) { const base = st.students.slice(), seats = Math.ceil(N / 2), out = [];
+    for (let i = 0; i < N; i++) { const o = base[i % base.length], c = JSON.parse(JSON.stringify(o)); c.id = `stu_x${i}`; c.name = `${o.name.split(' ')[0]} ${i + 1}`;
+      if (c.status !== 'LEFT') c.slots = [{ seat: Math.floor(i / 2) + 1, start: i % 2 ? 6 : 14, end: i % 2 ? 14 : 23 }];
+      c.payments.forEach((p, j) => { p.id = `pay_x${i}_${j}`; p.receiptNo = `X${i}-${j}`; }); out.push(c); }
+    st.students = out; st.settings.totalSeats = seats; }
+  const t = {}, time = async (k, fn) => { const t0 = performance.now(); try { await fn(); } catch (e) { t[k] = 'ERR ' + e.message.slice(0, 60); return; } await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); t[k] = Math.round(performance.now() - t0); };
+  await time('load state', () => replaceState(st));
+  await time('fee summaries (cold)', () => { E.activeStudents().forEach((s) => E.feeSummary(s)); });
+  for (const tab of ['today', 'seats', 'students', 'fees', 'revenue', 'calendar']) await time(tab, () => window.saavli.go(tab));
+  await time('fees list view', () => actions.feeView({ v: 'list' })); await time('seats timeline', () => { window.saavli.go('seats'); actions.seatMode({ m: 'timeline' }); });
+  await time('palette search', () => { actions.palette(); const i = document.querySelector('#sheetRoot input, #dialogRoot input'); if (i) { i.value = 'a'; i.dispatchEvent(new Event('input', { bubbles: true })); } });
+  const json = JSON.stringify(S); const t0 = performance.now(); JSON.stringify(S); t['serialize ms'] = Math.round(performance.now() - t0);
+  return { students: S.students.length, seats: S.settings.totalSeats, stateMB: +(json.length / 1048576).toFixed(2), heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, ms: t };
+}, total);
+for (const n of [0, 650]) {
+  const r = await run(n); const label = `${r.students} students`;
+  console.log(`${label} / ${r.seats} seats | state ${r.stateMB} MB | JS heap ${r.heapMB} MB`);
+  for (const [k, v] of Object.entries(r.ms)) if (k !== 'serialize ms') check(`${label}: ${k} renders within ${BUDGET_MS} ms`, typeof v === 'number' && v <= BUDGET_MS, String(v));
+  check(`${label}: saved state stays under 2 MB`, r.stateMB < 2, `${r.stateMB} MB`);
+  check(`${label}: serializing the state takes under 60 ms`, r.ms['serialize ms'] <= 60, `${r.ms['serialize ms']} ms`);
+  await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); });
+}
+summary(errs); await b.close();

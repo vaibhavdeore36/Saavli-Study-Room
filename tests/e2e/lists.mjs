@@ -1,0 +1,17 @@
+import { launch, URL_, check, summary, ORIGIN, SP, SITE } from './lib.mjs';
+const { b, pg, errs } = await launch();
+await pg.goto(URL_, { waitUntil: 'networkidle' }); await pg.click('[data-act=loadDemo]'); await pg.waitForTimeout(900);
+await pg.click('#hdr [data-act=settings]'); await pg.click('[data-act=setLists]'); await pg.waitForSelector('form[data-form=svcAdd]');
+const n0 = await pg.evaluate(() => window.saavli.S.cleanerServices.length), c0 = await pg.evaluate(() => window.saavli.S.expenseCategories.length);
+await pg.fill('form[data-form=svcAdd] input', 'Window cleaning'); await pg.click('form[data-form=svcAdd] button'); await pg.waitForTimeout(250);
+check('service added', await pg.evaluate(() => window.saavli.S.cleanerServices.includes('Window cleaning')) && await pg.locator('#sheetRoot >> text=Window cleaning').count() >= 1);
+await pg.fill('form[data-form=svcAdd] input', 'window CLEANING'); await pg.click('form[data-form=svcAdd] button'); await pg.waitForTimeout(250);
+check('duplicate (any case) refused', await pg.evaluate(() => window.saavli.S.cleanerServices.filter((x) => x.toLowerCase() === 'window cleaning').length) === 1);
+await pg.fill('form[data-form=catAdd] input', 'Stationery'); await pg.click('form[data-form=catAdd] button'); await pg.waitForTimeout(250);
+check('category added', await pg.evaluate(() => window.saavli.S.expenseCategories.includes('Stationery')));
+await pg.click('[data-act=catDel][data-name=Stationery]'); await pg.waitForSelector('#dialogRoot form'); await pg.click('#dialogRoot button[type=submit]'); await pg.waitForTimeout(300);
+check('category removed', await pg.evaluate(() => !window.saavli.S.expenseCategories.includes('Stationery')));
+await pg.click('[data-act=svcDel][data-name="Window cleaning"]'); await pg.waitForSelector('#dialogRoot form'); await pg.click('#dialogRoot button[type=submit]'); await pg.waitForTimeout(300);
+check('service removed, counts back to start', await pg.evaluate(() => window.saavli.S.cleanerServices.length) === n0 && await pg.evaluate(() => window.saavli.S.expenseCategories.length) === c0);
+await pg.screenshot({ path: `${SP}/lists.png` });
+summary(errs); await b.close();

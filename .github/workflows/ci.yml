@@ -1,0 +1,54 @@
+# Runs on every push and pull request: build, unit tests, then the browser flows (money replay, all screens,
+# offline, accessibility, speed). Nothing here deploys; GitHub Pages serves the committed files as they are.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Committed build files match the sources
+        run: |
+          git diff --exit-code -- css/styles.css sw.js js/version.js || {
+            echo "::error::Build files are out of date. Run 'npm run build' and commit the result."; exit 1; }
+
+      - name: Unit tests and golden master
+        run: npm run test:unit
+
+      - name: Browser tools
+        run: |
+          npm i --no-save playwright@1.63.0 axe-core@4.14.1
+          npx playwright install --with-deps chromium
+
+      - name: Browser flows
+        run: npm run test:e2e
+        env:
+          E2E_OUT: ${{ runner.temp }}/e2e
+
+      - name: Keep screenshots when something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: ${{ runner.temp }}/e2e
+          if-no-files-found: ignore

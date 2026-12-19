@@ -83,6 +83,12 @@ Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every chan
 - The UPI QR requests an exact amount, but the app cannot see whether the payment arrived. Confirm in your UPI app, then record it.
 - Browsers can clear storage of sites that are never installed. Install the app and keep backups.
 
+## Testing
+
+- `npm test` runs the unit tests and the **golden master**: a scripted month of hall operations (admissions, payments, voids, seat moves, leaving, undo) whose exact result is stored in `tests/golden/ops-scenario.json`. If a change alters a single rupee or field, this test fails. After an intended change, regenerate it with `GOLDEN_UPDATE=1 node --test tests/golden.test.mjs` and review the difference.
+- `npm run test:e2e` runs the browser flows in `tests/e2e`: every screen in light and dark, offline use, hosting from a sub-folder, accessibility, speed with 650 students, backup and restore. It needs Playwright with Chromium and axe-core: `npm i --no-save playwright axe-core && npx playwright install chromium`. Run a single flow with `npm run test:e2e -- fees`.
+- GitHub runs both on every push (`.github/workflows/ci.yml`) and also checks that the committed `css/styles.css`, `sw.js` and `js/version.js` match `npm run build`.
+
 ## Roadmap
 
 `docs/ENTERPRISE-ROADMAP.md` holds the latest review of the app, the gaps between it and an enterprise-grade tool, and a backlog of ideas with impact and effort for each. `docs/DESIGN-PROPOSAL.md` describes how the first round of new features will be built.
