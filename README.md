@@ -85,4 +85,4 @@ Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every chan
 
 ## Roadmap
 
-`docs/ENTERPRISE-ROADMAP.md` holds the latest review of the app, the gaps between it and an enterprise-grade tool, and a backlog of ideas with impact and effort for each.
+`docs/ENTERPRISE-ROADMAP.md` holds the latest review of the app, the gaps between it and an enterprise-grade tool, and a backlog of ideas with impact and effort for each. `docs/DESIGN-PROPOSAL.md` describes how the first round of new features will be built.
