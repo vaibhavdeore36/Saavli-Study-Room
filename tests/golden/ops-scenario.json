@@ -20,6 +20,22 @@
    {
     "by": "Vaibhav",
     "id": "act#15",
+    "ref": null,
+    "t": "2026-12-19T04:52:00.000Z",
+    "text": "Undid: Deleted Chitra R. Rao",
+    "type": "undo"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#16",
+    "ref": null,
+    "t": "2026-12-19T04:52:00.000Z",
+    "text": "Deleted Chitra R. Rao",
+    "type": "delete"
+   },
+   {
+    "by": "Vaibhav",
+    "id": "act#17",
     "ref": "stu#3",
     "t": "2026-12-19T04:51:00.000Z",
     "text": "Bala Menon rejoined",
@@ -27,7 +43,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#16",
+    "id": "act#18",
     "ref": "stu#3",
     "t": "2026-12-19T04:50:00.000Z",
     "text": "Bala Menon left ()",
@@ -35,7 +51,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#17",
+    "id": "act#19",
     "ref": null,
     "t": "2026-12-19T04:49:00.000Z",
     "text": "Payment details updated",
@@ -43,7 +59,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#18",
+    "id": "act#20",
     "ref": null,
     "t": "2026-12-19T04:48:00.000Z",
     "text": "Day closed 2026-12-18: counted ₹380 vs expected ₹400",
@@ -51,7 +67,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#19",
+    "id": "act#21",
     "ref": null,
     "t": "2026-12-19T04:47:00.000Z",
     "text": "Expense ₹150 — Stationery",
@@ -59,7 +75,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#20",
+    "id": "act#22",
     "ref": null,
     "t": "2026-12-19T04:47:00.000Z",
     "text": "Expense ₹2,400 — Electricity / AC",
@@ -67,7 +83,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#21",
+    "id": "act#23",
     "ref": null,
     "t": "2026-12-19T04:44:00.000Z",
     "text": "Waitlist: Esha Joshi (6:00 AM – 2:00 PM)",
@@ -75,7 +91,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#22",
+    "id": "act#24",
     "ref": null,
     "t": "2026-12-19T04:43:00.000Z",
     "text": "Waitlist: Dev Patil (8:00 AM – 12:00 PM)",
@@ -83,7 +99,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#23",
+    "id": "act#25",
     "ref": "stu#1",
     "t": "2026-12-19T04:42:00.000Z",
     "text": "Edited profile of Chitra Rao",
@@ -91,7 +107,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#24",
+    "id": "act#26",
     "ref": null,
     "t": "2026-12-19T04:41:00.000Z",
     "text": "Repack applied: 1 move",
@@ -99,7 +115,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#25",
+    "id": "act#27",
     "ref": "stu#6",
     "t": "2026-12-19T04:40:00.000Z",
     "text": "Asha Kulkarni: removed a slot",
@@ -107,7 +123,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#26",
+    "id": "act#28",
     "ref": "stu#6",
     "t": "2026-12-19T04:39:00.000Z",
     "text": "Asha Kulkarni → #4 6:00 PM – 8:00 PM",
@@ -115,7 +131,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#27",
+    "id": "act#29",
     "ref": "stu#6",
     "t": "2026-12-19T04:38:00.000Z",
     "text": "Asha Kulkarni: added slot #3 6:00 PM – 8:00 PM",
@@ -123,7 +139,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#28",
+    "id": "act#30",
     "ref": "stu#6",
     "t": "2026-12-19T04:37:00.000Z",
     "text": "Fee of Asha Kulkarni set to ₹700 from 2026-12",
@@ -131,7 +147,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#29",
+    "id": "act#31",
     "ref": "stu#6",
     "t": "2026-12-19T04:36:00.000Z",
     "text": "₹1,500 from Asha Kulkarni (UPI) — Dec 2026 – Jan 2027",
@@ -139,7 +155,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#30",
+    "id": "act#32",
     "ref": "stu#3",
     "t": "2026-12-19T04:35:00.000Z",
     "text": "₹500 from Bala Menon (Bank) — Nov 2026",
@@ -147,7 +163,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#31",
+    "id": "act#33",
     "ref": "stu#3",
     "t": "2026-12-19T04:34:00.000Z",
     "text": "Voided receipt SR-00003 of Bala Menon (Entered twice)",
@@ -155,7 +171,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#32",
+    "id": "act#34",
     "ref": "stu#3",
     "t": "2026-12-19T04:33:00.000Z",
     "text": "₹1,600 from Bala Menon (Cash) — Nov 2026 – Dec 2026",
@@ -163,7 +179,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#33",
+    "id": "act#35",
     "ref": "stu#1",
     "t": "2026-12-19T04:32:00.000Z",
     "text": "Admitted Chitra Rao — #2 6:00 AM – 11:00 PM",
@@ -171,7 +187,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#34",
+    "id": "act#36",
     "ref": "stu#3",
     "t": "2026-12-19T04:31:00.000Z",
     "text": "Admitted Bala Menon — #1 2:00 PM – 6:00 PM",
@@ -179,7 +195,7 @@
    },
    {
     "by": "Vaibhav",
-    "id": "act#35",
+    "id": "act#37",
     "ref": "stu#6",
     "t": "2026-12-19T04:30:00.000Z",
     "text": "Admitted Asha Kulkarni — #1 8:00 AM – 12:00 PM",

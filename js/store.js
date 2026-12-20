@@ -2,6 +2,7 @@
 // rolling safety snapshots and cross-tab sync. The state object `S` keeps one stable identity forever.
 import { clone, todayStr, uid, debounce } from './util.js';
 import { Ledger, GENESIS, jkey, J_LO, J_HI } from './core/journal.js';
+import { applyPatch, invert } from './core/diff.js';
 
 export const SCHEMA = 13;
 export const EXAMS = ['UPSC', 'CA', 'MPSC', 'NEET/JEE/11th 12th', 'MBA', 'Law', 'SSC Exam', 'Railway Exam', 'PG', 'UG', '10th Standard', 'School', 'Other'];
@@ -159,25 +160,62 @@ export const saveNow = () => flush();
 export function commit(reason = 'change', info) {
   meta.rev++;
   try { localStorage.setItem('saavli.theme', S.settings.theme || 'system'); } catch { /* ignore */ }
-  try { ledger.record(S, reason, info); } catch (e) { ledger.fault = String((e && e.message) || e); console.warn('journal:', ledger.fault); }
+  let entry = null;
+  try { entry = ledger.record(S, reason, info); } catch (e) { ledger.fault = String((e && e.message) || e); console.warn('journal:', ledger.fault); }
+  if (entry && entry.kind !== 'undo' && entry.kind !== 'redo') { redoStack.length = 0; if (entry.kind === 'restore') undoStack.length = 0; } // a new change ends the redo chain; a replaced state ends undo
   saveSoon();
   subs.forEach((f) => f(reason));
 }
 
+/* ---------- undo and redo ----------
+ * A change is undone by applying the inverse of its journal patch, so only what that change touched is reverted and anything
+ * done since stays. If a later change touched the same values the undo is refused, never forced. The stacks live for the
+ * session; older entries can be reviewed in the history. */
+const undoStack = [], redoStack = []; // items: { entry, label }
+const isCounter = (op) => op.p[0] === 'settings' && op.p[1] === 'receiptSeq'; // only ever goes up: an undone receipt keeps its number
+const reversal = (entry) => invert(entry.ch.filter((o) => !isCounter(o)));
+export const canUndo = () => undoStack.length > 0;
+export const canRedo = () => redoStack.length > 0;
+export const undoLabel = () => undoStack.at(-1)?.label || '';
+export const redoLabel = () => redoStack.at(-1)?.label || '';
+/** Opaque handle to the newest undoable change, so a toast can undo exactly the change it announced. */
+export const undoHandle = () => undoStack.at(-1) || null;
+
 /** Run a mutation. opts.undo makes the change undoable; opts.log writes an audit-trail entry. */
-let undoSnap = null;
 export function mutate(fn, opts = {}) {
-  if (opts.undo) undoSnap = { label: opts.undo === true ? 'change' : opts.undo, json: JSON.stringify(S), rev: meta.rev + 1 };
   const out = fn(S);
   if (opts.log) logActivity(opts.log.type, opts.log.text, opts.log.ref, false);
+  const before = ledger.head.seq;
   commit(opts.reason || 'change');
+  if (opts.undo && ledger.head.seq > before) {
+    const entry = ledger.tail.at(-1);
+    if (entry.ch) { undoStack.push({ entry, label: opts.undo === true ? 'change' : opts.undo }); if (undoStack.length > 50) undoStack.shift(); }
+  }
   return out;
 }
-export const canUndo = () => !!undoSnap;
-export function undo() {
-  if (!undoSnap) return false;
-  const snap = undoSnap; undoSnap = null;
-  replaceState(JSON.parse(snap.json)); commit('undo', { text: `Undid: ${snap.label}` }); return snap.label;
+
+/** Undo one change: the newest, or the one a handle names. Returns { ok, label } or { ok: false, reason: 'nothing' | 'conflict', label?, conflicts? }. */
+export function undo(handle) {
+  const i = handle ? undoStack.indexOf(handle) : undoStack.length - 1;
+  if (i < 0) return { ok: false, reason: 'nothing' };
+  const item = undoStack[i], res = applyPatch(S, reversal(item.entry));
+  if (!res.ok) return { ok: false, reason: 'conflict', label: item.label, conflicts: res.conflicts };
+  undoStack.splice(i, 1);
+  logActivity('undo', `Undid: ${item.label}`, item.entry.ref ?? null, false);
+  const before = ledger.head.seq; commit('undo', { of: item.entry.seq });
+  if (ledger.head.seq > before) redoStack.push({ entry: ledger.tail.at(-1), label: item.label });
+  return { ok: true, label: item.label };
+}
+export function redo() {
+  const item = redoStack.at(-1);
+  if (!item) return { ok: false, reason: 'nothing' };
+  const res = applyPatch(S, invert(item.entry.ch));
+  if (!res.ok) return { ok: false, reason: 'conflict', label: item.label, conflicts: res.conflicts };
+  redoStack.pop();
+  logActivity('undo', `Redid: ${item.label}`, item.entry.ref ?? null, false);
+  const before = ledger.head.seq; commit('redo', { of: item.entry.of });
+  if (ledger.head.seq > before) undoStack.push({ entry: ledger.tail.at(-1), label: item.label });
+  return { ok: true, label: item.label };
 }
 
 export function logActivity(type, text, ref = null, doCommit = true) {
@@ -199,7 +237,7 @@ export async function loadStore() {
     if (!e.data || e.data.tabId === tabId) return;
     // another tab saved: take its data and its journal, and drop any entries of ours that never reached storage
     const [fresh, jr] = await Promise.all([dbGet(), storedJournal()]);
-    if (fresh) { replaceState(fresh); ledger.reset(jr.head, jr.tail); ledger.rebase(S); }
+    if (fresh) { replaceState(fresh); ledger.reset(jr.head, jr.tail); ledger.rebase(S); undoStack.length = 0; redoStack.length = 0; }
   };
   // one automatic safety snapshot per day
   if (!meta.firstRun) listSnapshots().then((l) => { if (!l.length || Date.now() - l[0].id > 864e5) saveSnapshot('daily'); });

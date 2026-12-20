@@ -1,8 +1,8 @@
 // palette.js - Ctrl/Cmd+K (or the search button): jump to a screen, run an action, or find a student by name, phone, parent or seat.
 // It lives in its own overlay, so it also works on top of an open sheet.
-import { S, canUndo, undo } from '../store.js';
+import { S, canUndo, canRedo, undoLabel, redoLabel } from '../store.js';
 import { html, $, digits } from '../util.js';
-import { actions, register, inputs, ic, avatar, feeChip, toast } from '../ui.js';
+import { actions, register, inputs, ic, avatar, feeChip, toast, doUndo, doRedo } from '../ui.js';
 import { go } from '../nav.js';
 import { slotsText } from '../parts.js';
 import { cfg } from '../engine.js';
@@ -18,7 +18,8 @@ const commands = () => [
   ['Back up now', 'download', 'save export', call('backupDownload')], ['Open Settings', 'settings', 'preferences hall upi rate card', call('settings')],
   ['Switch light or dark', 'moon', 'theme', call('toggleTheme')], ['Toggle privacy mode', 'eye-off', 'blur hide', call('togglePrivacy')],
   ...(S.settings.lock ? [['Lock the app', 'lock', 'pin', call('lockApp')]] : []),
-  ...(canUndo() ? [['Undo the last change', 'undo-2', 'revert', () => { const l = undo(); toast(l ? `Undone: ${l}` : 'Nothing to undo', { type: 'info' }); }]] : []),
+  ...(canUndo() ? [[`Undo: ${undoLabel()}`, 'undo-2', 'revert back undo last change', () => doUndo()]] : []),
+  ...(canRedo() ? [[`Redo: ${redoLabel()}`, 'redo-2', 'redo again restore', () => doRedo()]] : []),
 ];
 
 const box = (icon) => html`<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card2 text-mute">${ic(icon, 17)}</span>`;

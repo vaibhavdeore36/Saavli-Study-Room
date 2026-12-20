@@ -1,7 +1,7 @@
 // ui.js - shared UI toolkit: icons, delegated events, sheets, dialogs, toasts, theme and small components.
 import { html, raw, esc, $, initials, hourOptions, plural } from './util.js';
 import { ICONS } from './icons.js';
-import { S, undo } from './store.js';
+import { S, undo, redo, canUndo, canRedo, undoHandle } from './store.js';
 import { feeSummary, cfg } from './engine.js';
 
 export const ic = (name, size = 18, cls = '') => raw(`<svg class="shrink-0 ${esc(cls)}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`);
@@ -122,8 +122,21 @@ export function toast(msg, { type = 'ok', action = null, ms } = {}) {
   clearTimeout(toastT); toastT = setTimeout(() => { root.innerHTML = ''; }, ms || (action ? 6500 : 3200));
 }
 actions.toastAct = () => { const f = toastFn; toastFn = null; $('#toastRoot').innerHTML = ''; if (f) f(); };
-/** Success toast with an Undo button wired to the store's last snapshot. */
-export const toastUndo = (msg) => toast(msg, { action: { label: 'Undo', fn: () => { const l = undo(); if (l) toast(`Undone: ${l}`, { type: 'info' }); } } });
+/** Undo from a toast or the palette and say what happened. A handle pins the undo to the change a toast announced. */
+export function doUndo(handle) {
+  const r = undo(handle);
+  if (r.ok) toast(`Undone: ${r.label}`, { type: 'info', action: canRedo() ? { label: 'Redo', fn: doRedo } : null });
+  else if (r.reason === 'conflict') toast(`Can't undo "${r.label}": it was changed afterwards`, { type: 'warn', ms: 5000 });
+  else toast('Nothing to undo', { type: 'info' });
+}
+export function doRedo() {
+  const r = redo();
+  if (r.ok) toast(`Redone: ${r.label}`, { type: 'info', action: canUndo() ? { label: 'Undo', fn: () => doUndo() } : null });
+  else if (r.reason === 'conflict') toast(`Can't redo "${r.label}": things changed since`, { type: 'warn', ms: 5000 });
+  else toast('Nothing to redo', { type: 'info' });
+}
+/** Success toast with an Undo button for the change that was just made. */
+export const toastUndo = (msg) => { const h = undoHandle(); toast(msg, { action: h ? { label: 'Undo', fn: () => doUndo(h) } : null }); };
 
 /* ---------- Theme / privacy ---------- */
 export function applyTheme() {

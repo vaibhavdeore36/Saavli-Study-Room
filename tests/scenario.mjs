@@ -77,7 +77,7 @@ export function runScenario({ onStart } = {}) {
     ops.rejoin(bala.id, { slots: [{ seat: 6, start: 14, end: 18 }], joinYm: '2026-12', fee: 900 }); step();
 
     ops.deleteStudent(chitra.id);
-    const wasUndoable = canUndo(); const label = undo(); step();
+    const wasUndoable = canUndo(); const label = undo().label; step();
     ops.admitStudent({ name: 'Temp Student', phone: '9000000000', slots: [{ seat: 7, start: 6, end: 10 }], monthlyFee: 500, joinYm: '2026-12' }); ops.deleteStudent(S.students[0].id); step();
 
     const fees = Object.fromEntries(S.students.map((s) => { const f = feeSummary(s); return [s.name, { status: f.status, arrearsAmt: f.arrearsAmt, dueAmt: f.dueAmt, arrearMonths: f.arrearMonths, advance: f.advance, paidTill: f.paidTill, totalPaid: f.totalPaid, fee: f.fee }]; }));
