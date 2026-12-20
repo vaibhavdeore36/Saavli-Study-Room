@@ -1,7 +1,7 @@
 // store.js - single source of truth. IndexedDB persistence (localStorage fallback), undo, audit log, the change journal,
 // rolling safety snapshots and cross-tab sync. The state object `S` keeps one stable identity forever.
-import { clone, todayStr, uid, debounce } from './util.js';
-import { Ledger, GENESIS, jkey, J_LO, J_HI } from './core/journal.js';
+import { clone, todayStr, dstr, uid, debounce } from './util.js';
+import { Ledger, GENESIS, jkey, J_LO, J_HI, verifyChain, verifyDeep } from './core/journal.js';
 import { applyPatch, invert } from './core/diff.js';
 
 export const SCHEMA = 13;
@@ -120,6 +120,61 @@ async function storedJournal() {
   try { const rows = await readRange({ limit: ledger.keep }); if (rows.length) return { head: { seq: rows[0].seq, hash: rows[0].hash }, tail: rows.reverse() }; } catch { /* no storage: the journal lives in memory this session */ }
   return { head: { seq: 0, hash: GENESIS }, tail: [] };
 }
+/** Stored entries, newest first, until stop(entry) says enough (that entry is included). */
+async function readWhile(stop) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction('kv', 'readonly'), out = [];
+    const cur = t.objectStore('kv').openCursor(IDBKeyRange.bound(J_LO, J_HI), 'prev');
+    cur.onsuccess = () => { const c = cur.result; if (!c) return; out.push(c.value); if (!stop(c.value)) c.continue(); };
+    t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
+  });
+}
+/** How much history is stored: { count, first, last }. */
+export async function journalStats() {
+  try {
+    const d = await db();
+    return await new Promise((res, rej) => {
+      const t = d.transaction('kv', 'readonly'), kv = t.objectStore('kv'), range = IDBKeyRange.bound(J_LO, J_HI), out = { count: 0, first: null, last: null };
+      kv.count(range).onsuccess = (e) => { out.count = e.target.result; };
+      kv.openCursor(range, 'next').onsuccess = (e) => { if (e.target.result) out.first = e.target.result.value; };
+      kv.openCursor(range, 'prev').onsuccess = (e) => { if (e.target.result) out.last = e.target.result.value; };
+      t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
+    });
+  } catch { return { count: ledger.tail.length, first: ledger.tail[0] || null, last: ledger.tail.at(-1) || null }; }
+}
+/**
+ * Checks the stored history against itself (every entry's fingerprint and link, and the head the app remembers) and against
+ * the current data (replaying the history backwards must land on the fingerprints it holds). depth 'recent' covers the time
+ * since the newest checkpoint, 'all' covers everything that is stored.
+ * Returns { ok: true | false | null, chain, deep, entries }; null means there was nothing to compare yet.
+ */
+export async function verifyHistory({ depth = 'recent' } = {}) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (ledger.pending.length) await saveNow();
+    const at = ledger.head.seq;
+    let rows; try { rows = await readWhile(depth === 'all' ? () => false : (e) => !!e.st); } catch { return { ok: null, why: 'The history could not be read from this browser.' }; }
+    if (ledger.head.seq !== at || ledger.pending.length) continue; // something changed while reading: try again
+    const entries = rows.reverse();
+    const chain = verifyChain(entries, { seal: { seq: ledger.head.seq, hash: ledger.head.hash } });
+    if (!chain.ok) return { ok: false, chain, entries: entries.length };
+    const deep = verifyDeep(entries, S, { depth });
+    return { ok: deep.ok, chain, deep, entries: entries.length };
+  }
+  return { ok: null, why: 'The data kept changing while checking. Try again.' };
+}
+
+/**
+ * Called once the data is loaded. Anything the upgrade to the current format changed is written as an entry, and a
+ * checkpoint is added at the first start of each day (or when there is none yet) so that checking stays quick.
+ */
+function startHistory(raw) {
+  ledger.rebase(raw || S); // the state as it was stored, before the upgrade
+  ledger.record(S, 'migrate', { op: 'migrate' });
+  const lastCheck = [...ledger.tail].reverse().find((e) => e.st);
+  if (!lastCheck || (ledger.head.seq > lastCheck.seq && dstr(new Date(lastCheck.t)) !== todayStr())) ledger.checkpoint(S, ledger.head.seq === 0 ? { op: 'start', text: 'History started' } : {});
+  if (ledger.pending.length) saveSoon();
+}
 
 /* ---------- snapshots (safety net before restores / resets + one per day) ---------- */
 export async function saveSnapshot(reason = 'auto') {
@@ -227,11 +282,14 @@ export function logActivity(type, text, ref = null, doCommit = true) {
 /* ---------- boot ---------- */
 export async function loadStore() {
   const saved = await dbGet();
+  let raw = null;
   if (saved && Array.isArray(saved.students)) {
+    raw = clone(saved); // exactly what storage held, kept to see what the upgrade to the current format changes
     Object.keys(S).forEach((k) => delete S[k]); Object.assign(S, normalize(saved));
     meta.ready = true; meta.firstRun = false;
   } else { meta.firstRun = true; meta.ready = true; }
-  const j = await storedJournal(); ledger.reset(j.head, j.tail); ledger.rebase(S);
+  const j = await storedJournal(); ledger.reset(j.head, j.tail);
+  try { startHistory(raw); } catch (e) { ledger.fault = String((e && e.message) || e); console.warn('journal:', ledger.fault); }
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch { /* ignore */ }
   if (bc) bc.onmessage = async (e) => {
     if (!e.data || e.data.tabId === tabId) return;

@@ -9,7 +9,7 @@
 // The journal records by comparing the state with a baseline taken at the previous commit, so no operation has to know
 // about it. This file is pure (no storage, no DOM); store.js persists entries in the same transaction as the state.
 import { sha256 } from './sha256.js';
-import { diff, showPath } from './diff.js';
+import { diff, applyPatch, invert, copy } from './diff.js';
 
 export const GENESIS = '0'.repeat(64);
 /** Parts of the state that are not journaled: the audit list is derived from the journal, attendance is daily bulk data. */
@@ -19,7 +19,7 @@ export const WHOLESALE = new Set(['restore', 'demo', 'erase', 'snapshot']);
 /** A patch bigger than this is recorded as a checkpoint too (a bulk import, say) so one entry never holds megabytes. */
 export const LIMITS = { bulkOps: 3000, bulkBytes: 300_000 };
 
-const TEXT = { restore: 'Restored from a backup file', demo: 'Loaded demo data', erase: 'Erased all students and fees', snapshot: 'Went back to a safety snapshot', undo: 'Undid a change', redo: 'Redid a change', bulk: 'Large change' };
+const TEXT = { restore: 'Restored from a backup file', demo: 'Loaded demo data', erase: 'Erased all students and fees', snapshot: 'Went back to a safety snapshot', undo: 'Undid a change', redo: 'Redid a change', bulk: 'Large change', migrate: 'Data upgraded to the latest format' };
 
 /** The part of the state the journal tracks. */
 export const view = (S) => { const v = {}; for (const k of Object.keys(S)) if (!VOLATILE.includes(k)) v[k] = S[k]; return v; };
@@ -89,6 +89,33 @@ export function verifyChain(entries, { anchor = null, seal = null } = {}) {
   return { ok: true, count: entries.length, first: entries[0]?.seq ?? null, last: seq, head: prev };
 }
 
+/**
+ * Replays the history backwards from the current data and checks it against the fingerprints stored in the history.
+ * entries: oldest first (at least back to the newest checkpoint). state: the current data.
+ * Going back from the newest entry, every patch is undone (each value must be exactly what the patch says it became) and
+ * at every checkpoint the rebuilt state must hash to the stored fingerprint. A mismatch means data was changed outside the
+ * app, or that history was altered. depth 'recent' stops at the first checkpoint, 'all' goes back to where history starts.
+ * Returns { ok, checked, from } or { ok: false, seq, why, conflicts? }.
+ */
+export function verifyDeep(entries, state, { depth = 'recent' } = {}) {
+  const v = copy(view(state)); let checked = 0, from = null;
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i];
+    if (e.st) { // the state after this entry must be the fingerprinted one
+      if (stateHash(v) !== e.st) return { ok: false, seq: e.seq, at: e.t, why: 'the data does not match the fingerprint stored in the history: something was changed outside the app, or the history was altered', checked };
+      from = e; checked++;
+      if (e.kind === 'restore' || depth === 'recent') break; // a replaced state cannot be replayed further back
+    }
+    if (e.ch) {
+      const r = applyPatch(v, invert(e.ch));
+      if (!r.ok) return { ok: false, seq: e.seq, at: e.t, why: 'a value this entry set was changed outside the app afterwards', conflicts: r.conflicts.slice(0, 5), checked };
+    }
+  }
+  return from ? { ok: true, checked, from: { seq: from.seq, t: from.t, kind: from.kind } } : { ok: null, checked, why: 'the history has no checkpoint yet, so the data cannot be compared with it' };
+}
+
+const stats = (S) => ({ students: S.students?.length || 0, payments: (S.students || []).reduce((n, s) => n + (s.payments?.length || 0), 0) });
+
 export class Ledger {
   constructor({ dev = 'dev', now = () => new Date().toISOString(), keep = 1000, maxPending = 2000 } = {}) {
     Object.assign(this, { dev, now, keep, maxPending });
@@ -134,15 +161,28 @@ export class Ledger {
     const ref = info.ref ?? fresh[0]?.ref; if (ref !== undefined && ref !== null) e.ref = ref;
     if (fresh[0]) e.act = fresh[0].id;
     if (info.of) e.of = info.of;
-    if (checkpoint) {
-      e.stats = { students: S.students?.length || 0, payments: (S.students || []).reduce((n, s) => n + (s.payments?.length || 0), 0) };
-      e.bh = stateHash(JSON.parse(this.base)); e.st = stateHash(v);
-    } else if (ch?.length) e.ch = ch;
-    e.seq = this.head.seq + 1; e.prev = this.head.hash; e.hash = hashEntry(e);
+    if (checkpoint) { e.stats = stats(S); e.bh = stateHash(JSON.parse(this.base)); e.st = stateHash(v); }
+    else if (ch?.length) e.ch = ch;
+    this.base = now;
+    return this.push(e);
+  }
 
-    this.head = { seq: e.seq, hash: e.hash }; this.base = now;
+  /** Links an entry onto the chain and queues it for storage. */
+  push(e) {
+    e.seq = this.head.seq + 1; e.prev = this.head.hash; e.hash = hashEntry(e);
+    this.head = { seq: e.seq, hash: e.hash };
     this.pending.push(e); this.tail.push(e); if (this.tail.length > this.keep) this.tail.shift();
     return e;
+  }
+
+  /**
+   * Records a fingerprint of the whole tracked state. Verification anchors on the newest checkpoint, so checking recent
+   * history never has to start from the beginning. Anything not yet recorded is written first, so the fingerprint is exact.
+   */
+  checkpoint(S, { op = 'checkpoint', text = 'Daily checkpoint' } = {}) {
+    if (this.base === null) this.rebase(S);
+    this.record(S, 'change');
+    return this.push({ seq: 0, t: this.now(), by: S.settings?.actingAs || '', dev: this.dev, kind: 'checkpoint', op, text, stats: stats(S), st: stateHash(view(S)) });
   }
 
   takePending() { const b = this.pending; this.pending = []; return b; }

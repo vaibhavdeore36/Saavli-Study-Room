@@ -75,38 +75,40 @@ function locate(root, path) {
 
 /**
  * Applies a patch to `state` in place. With check (the default) every operation first verifies that the current value is
- * the one the patch expects, so an undo never overwrites a later change. Returns { ok, conflicts }; nothing is applied
- * when there is a conflict.
+ * the one the patch expects, so an undo never overwrites a later change; nothing is applied when any operation conflicts.
+ * Returns { ok, conflicts }. The operations of a patch made by diff() (or invert()) are independent of each other, which is
+ * what lets the check pass look at the live state instead of a copy of it.
  */
 export function applyPatch(state, patch, { check = true } = {}) {
-  const ops = patch;
   if (check) {
-    const trial = copy(state), conflicts = [];
-    for (const op of ops) { const c = step(trial, op, true); if (c) conflicts.push(c); }
+    const conflicts = [];
+    for (const op of patch) { const c = step(state, op, true); if (c) conflicts.push(c); }
     if (conflicts.length) return { ok: false, conflicts };
   }
-  for (const op of ops) step(state, op, false);
+  for (const op of patch) step(state, op, false);
   return { ok: true, conflicts: [] };
 }
 
-function step(root, op, check) {
+/** One operation. dry: only check that it would apply, change nothing. Returns a conflict description or null. */
+function step(root, op, dry) {
   if (!op.p.length) return { path: '', why: 'the whole state cannot be replaced in place' };
   const parent = locate(root, op.p), last = op.p[op.p.length - 1], where = op.p.join('/');
   if (parent === null) return { path: where, why: 'parent missing' };
   if (last[0] === '#') { // element of an id-array
     if (!Array.isArray(parent)) return { path: where, why: 'not a list' };
     const id = last.slice(1), i = parent.findIndex((x) => x.id === id);
-    if (op.o === 'add') { if (i >= 0) return { path: where, why: 'already there' }; parent.splice(Math.min(op.at ?? parent.length, parent.length), 0, copy(op.a)); return null; }
-    if (op.o === 'del') { if (i < 0) return { path: where, why: 'already gone' }; if (check && !eq(parent[i], op.b)) return { path: where, why: 'changed since' }; parent.splice(i, 1); return null; }
+    if (op.o === 'add') { if (i >= 0) return { path: where, why: 'already there' }; if (!dry) parent.splice(Math.min(op.at ?? parent.length, parent.length), 0, copy(op.a)); return null; }
+    if (op.o === 'del') { if (i < 0) return { path: where, why: 'already gone' }; if (dry && !eq(parent[i], op.b)) return { path: where, why: 'changed since' }; if (!dry) parent.splice(i, 1); return null; }
     return { path: where, why: 'bad operation' };
   }
   if (!isObj(parent)) return { path: where, why: 'not an object' };
   const k = dec(last), has = parent[k] !== undefined;
-  if (op.o === 'add') { if (has) return { path: where, why: 'already there' }; parent[k] = copy(op.a); return null; }
-  if (op.o === 'del') { if (!has) return { path: where, why: 'already gone' }; if (check && !eq(parent[k], op.b)) return { path: where, why: 'changed since' }; delete parent[k]; return null; }
+  if (op.o === 'add') { if (has) return { path: where, why: 'already there' }; if (!dry) parent[k] = copy(op.a); return null; }
+  if (op.o === 'del') { if (!has) return { path: where, why: 'already gone' }; if (dry && !eq(parent[k], op.b)) return { path: where, why: 'changed since' }; if (!dry) delete parent[k]; return null; }
   if (!has) return { path: where, why: 'missing' };
-  if (check && !eq(parent[k], op.b)) return { path: where, why: 'changed since' };
-  parent[k] = copy(op.a); return null;
+  if (dry && !eq(parent[k], op.b)) return { path: where, why: 'changed since' };
+  if (!dry) parent[k] = copy(op.a);
+  return null;
 }
 
 /** Human-readable path: ['students', '#stu_1', 'payments', '#pay_2', 'voided'] -> students[stu_1].payments[pay_2].voided */

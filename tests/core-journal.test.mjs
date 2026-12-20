@@ -1,7 +1,7 @@
 process.env.TZ = 'Asia/Kolkata';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Ledger, GENESIS, LIMITS, view, verifyChain, hashEntry, canon, jkey, describe, stateHash } from '../js/core/journal.js';
+import { Ledger, GENESIS, LIMITS, view, verifyChain, verifyDeep, hashEntry, canon, jkey, describe, stateHash } from '../js/core/journal.js';
 import { applyPatch, invert, copy, eq } from '../js/core/diff.js';
 import { S, ledger } from '../js/store.js';
 import { runScenario } from './scenario.mjs';
@@ -135,6 +135,53 @@ test('a failed write puts its entries back in front', () => {
 test('reset adopts storage and drops unwritten entries', () => {
   const st = fresh(), l = mkLedger(st); addStudent(st, 'a', 'A'); l.record(st, 'change');
   l.reset({ seq: 9, hash: 'b'.repeat(64) }, []); assert.deepEqual([l.pending.length, l.head.seq], [0, 9]);
+});
+
+
+/* ---------- checkpoints and deep verification ---------- */
+function history() {
+  const st = fresh(), l = mkLedger(st); addStudent(st, 'stu_0', 'Zed'); l.record(st, 'change');
+  l.checkpoint(st, { op: 'start', text: 'History started' });
+  for (let i = 1; i <= 3; i++) { addStudent(st, `stu_${i}`, `S${i}`); st.students[i].payments.push({ id: `pay_${i}`, amount: 100 * i }); log(st, 'pay', `paid ${i}`); l.record(st, 'change'); }
+  l.checkpoint(st);
+  for (let i = 4; i <= 5; i++) { addStudent(st, `stu_${i}`, `S${i}`); st.students[i].payments.push({ id: `pay_${i}`, amount: 100 * i }); log(st, 'pay', `paid ${i}`); l.record(st, 'change'); }
+  return { st, l, entries: copy(l.tail) };
+}
+test('checkpoint: fingerprints the state and writes unrecorded changes first', () => {
+  const st = fresh(), l = mkLedger(st); addStudent(st, 'a', 'A'); // changed, not yet committed
+  const cp = l.checkpoint(st, { op: 'start', text: 'History started' });
+  assert.deepEqual(l.tail.map((e) => e.kind), ['change', 'checkpoint']); assert.equal(cp.st, stateHash(view(st))); assert.deepEqual(cp.stats, { students: 1, payments: 0 });
+  assert.equal(cp.ch, undefined); assert.equal(verifyChain(l.tail).ok, true);
+});
+test('deep check: data that matches the history passes, recent and all the way back', () => {
+  const { st, entries } = history();
+  const r = verifyDeep(entries, st); assert.equal(r.ok, true); assert.equal(r.checked, 1); assert.equal(r.from.kind, 'checkpoint');
+  const all = verifyDeep(entries, st, { depth: 'all' }); assert.equal(all.ok, true); assert.equal(all.checked, 2, 'both checkpoints agree with the replay');
+});
+test('deep check: a value changed outside the app after a checkpoint is found at the entry that set it', () => {
+  const { st, entries } = history(); st.students[4].payments[0].amount = 99999; // pay_4 was added after the newest checkpoint
+  const r = verifyDeep(entries, st); assert.equal(r.ok, false); assert.equal(r.seq, entries.find((e) => e.text === 'paid 4').seq); assert.match(r.why, /changed outside the app/); assert.ok(r.conflicts.length);
+});
+test('deep check: a change to old data the history never touched is caught by the checkpoint fingerprint', () => {
+  const { st, entries } = history(); st.students[0].name = 'Renamed'; // created before the newest checkpoint, untouched since
+  const r = verifyDeep(entries, st); assert.equal(r.ok, false); assert.equal(r.seq, entries.filter((e) => e.kind === 'checkpoint').at(-1).seq); assert.match(r.why, /does not match the fingerprint/);
+});
+test('deep check: tampering that was absorbed into a later checkpoint shows when checking all the way back', () => {
+  const st = fresh(), l = mkLedger(st); l.checkpoint(st, { op: 'start', text: 'History started' });
+  addStudent(st, 'stu_1', 'S1'); st.students[0].payments.push({ id: 'pay_1', amount: 100 }); log(st, 'pay', 'paid'); l.record(st, 'change');
+  st.students[0].payments[0].amount = 1; // changed outside the app while the app was closed ...
+  l.rebase(st); l.checkpoint(st); // ... and the app, on its next start, fingerprinted the tampered state
+  addStudent(st, 'stu_2', 'S2'); l.record(st, 'change');
+  const entries = copy(l.tail);
+  assert.equal(verifyDeep(entries, st).ok, true, 'the newest checkpoint agrees with the data it was taken from');
+  const all = verifyDeep(entries, st, { depth: 'all' }); assert.equal(all.ok, false, 'but the entry that added the payment no longer matches');
+  assert.equal(all.seq, entries.find((e) => e.text === 'paid').seq);
+});
+test('deep check: a replaced state is the furthest the replay can go; no checkpoint means no verdict', () => {
+  const st = fresh(), l = mkLedger(st); addStudent(st, 'a', 'A'); l.record(st, 'restore'); addStudent(st, 'b', 'B'); l.record(st, 'change');
+  const r = verifyDeep(copy(l.tail), st, { depth: 'all' }); assert.equal(r.ok, true); assert.equal(r.from.kind, 'restore');
+  const none = mkLedger(fresh()); const s2 = fresh(); none.rebase(s2); addStudent(s2, 'a', 'A'); none.record(s2, 'change');
+  assert.equal(verifyDeep(copy(none.tail), s2).ok, null);
 });
 
 /* ---------- the real operations ---------- */
