@@ -1,5 +1,5 @@
 // app.js - boot, shell (header / rail / bottom nav / banners), render loop, deep links.
-import { S, meta, loadStore, subscribe, commit } from './store.js';
+import { S, meta, loadStore, subscribe, commit, ledger, readJournal } from './store.js';
 import { $, html, raw, fmtLong, todayStr, hourLabel, plural } from './util.js';
 import { initEvents, register, actions, applyTheme, setRenderer, ic, toast, refreshSheet, sheetOpen, closeSheet, openSheet, sheetHead } from './ui.js';
 import { initPwa, onPwa, pwa, applyUpdate, installApp, canInstall, isIOS, setBadge } from './pwa.js';
@@ -127,7 +127,7 @@ async function boot() {
   paint();
   if (first) openOnboarding(); else handleDeepLink({ go });
   setInterval(tick, 60000);
-  window.saavli = { S, go, commit }; // handy for support and tests
+  window.saavli = { S, go, commit, ledger, readJournal }; // handy for support and tests
 }
 boot().catch((e) => {
   console.error(e); const b = $('#boot'); if (!b) return;

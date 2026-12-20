@@ -1,6 +1,7 @@
 // Shared helpers for the end-to-end flows. The runner (run.mjs) starts the servers and passes their addresses in the environment.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -30,6 +31,8 @@ export const summary = (errs = []) => {
   if (errs.length) console.log(errs.slice(0, 8).join('\n'));
   process.exitCode = bad ? 1 : 0;
 };
+/** True when a command-line tool (pdftotext, pdftoppm ...) is installed, so flows can skip checks that need it. */
+export const have = (cmd) => spawnSync('sh', ['-c', `command -v ${cmd}`]).status === 0;
 /** A named step that never throws: a failure becomes a failed check. */
 export const step = async (name, fn) => { try { await fn(); check(name, true); } catch (e) { check(name, false, String(e.message || e).split('\n')[0]); } };
 /** Today as the page sees it (the browser context runs in Asia/Kolkata). */

@@ -19,14 +19,23 @@ const run = async (total) => pg.evaluate(async (N) => {
   await time('fees list view', () => actions.feeView({ v: 'list' })); await time('seats timeline', () => { window.saavli.go('seats'); actions.seatMode({ m: 'timeline' }); });
   await time('palette search', () => { actions.palette(); const i = document.querySelector('#sheetRoot input, #dialogRoot input'); if (i) { i.value = 'a'; i.dispatchEvent(new Event('input', { bubbles: true })); } });
   const json = JSON.stringify(S); const t0 = performance.now(); JSON.stringify(S); t['serialize ms'] = Math.round(performance.now() - t0);
+  // a write: recording a payment includes the change journal (diff against the previous state, hash chain)
+  try {
+    const ops = await import('./js/ops.js'); const { ledger } = await import('./js/store.js'); ledger.rebase(S);
+    const sid = S.students.find((x) => x.status === 'ACTIVE').id, day = new Date().toLocaleDateString('en-CA'), ms = [];
+    for (let i = 0; i < 9; i++) { const a = performance.now(); ops.recordPayment(sid, { months: ['2027-01'], amount: 100 + i, mode: 'Cash', date: day }); ms.push(performance.now() - a); }
+    ms.sort((x, y) => x - y); t['payment ms'] = Math.round(ms[4]); t['journal entries'] = ledger.pending.length;
+  } catch (e) { t['payment ms'] = 'ERR ' + String(e.message).slice(0, 60); }
   return { students: S.students.length, seats: S.settings.totalSeats, stateMB: +(json.length / 1048576).toFixed(2), heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, ms: t };
 }, total);
 for (const n of [0, 650]) {
   const r = await run(n); const label = `${r.students} students`;
   console.log(`${label} / ${r.seats} seats | state ${r.stateMB} MB | JS heap ${r.heapMB} MB`);
-  for (const [k, v] of Object.entries(r.ms)) if (k !== 'serialize ms') check(`${label}: ${k} renders within ${BUDGET_MS} ms`, typeof v === 'number' && v <= BUDGET_MS, String(v));
+  for (const [k, v] of Object.entries(r.ms)) if (!['serialize ms', 'payment ms', 'journal entries'].includes(k)) check(`${label}: ${k} renders within ${BUDGET_MS} ms`, typeof v === 'number' && v <= BUDGET_MS, String(v));
   check(`${label}: saved state stays under 2 MB`, r.stateMB < 2, `${r.stateMB} MB`);
   check(`${label}: serializing the state takes under 60 ms`, r.ms['serialize ms'] <= 60, `${r.ms['serialize ms']} ms`);
+  check(`${label}: recording a payment, journal included, takes under 80 ms (measured ${r.ms['payment ms']} ms)`, typeof r.ms['payment ms'] === 'number' && r.ms['payment ms'] <= 80, String(r.ms['payment ms']));
+  check(`${label}: every payment made one journal entry`, r.ms['journal entries'] === 9, String(r.ms['journal entries']));
   await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); });
 }
 summary(errs); await b.close();

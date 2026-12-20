@@ -33,7 +33,8 @@ function serve(prefix = '') {
 const root = await serve(), sub = await serve('/saavli/');
 const env = { ...process.env, SAAVLI_ORIGIN: `http://127.0.0.1:${root.port}`, SAAVLI_SUB: `http://127.0.0.1:${sub.port}/saavli/`, SAAVLI_SITE: SITE, E2E_OUT: OUT, TZ: 'Asia/Kolkata' };
 
-const want = process.argv.slice(2);
+const VERBOSE = process.argv.includes('-v') || process.env.E2E_VERBOSE === '1'; // -v prints every check line
+const want = process.argv.slice(2).filter((a) => a !== '-v');
 const flows = readdirSync(HERE).filter((f) => /^[a-z0-9-]+\.mjs$/.test(f) && f !== 'lib.mjs' && f !== 'run.mjs').sort().filter((f) => !want.length || want.some((w) => f.includes(w)));
 const run = (file) => new Promise((resolve) => {
   const t0 = Date.now(); let out = '';
@@ -50,6 +51,7 @@ for (const f of flows) {
   const fails = r.out.split('\n').filter((l) => /^FAIL/.test(l));
   const ok = r.code === 0 && !fails.length && tally.length > 0;
   if (!ok) failed++;
+  if (VERBOSE) console.log(r.out.split('\n').filter((l) => /^(PASS|FAIL|NOTE)/.test(l)).map((l) => `      ${l}`).join('\n'));
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${f.padEnd(24)} ${tally.length ? `${tally[1]}/${tally[2]} checks, ${tally[3]} console issues` : 'no result line'}  (${r.secs}s)`);
   if (!ok) console.log(r.out.split('\n').filter((l) => /^(FAIL|\[|Error|\s+at )/.test(l) || /Error/.test(l)).slice(0, 14).map((l) => `      ${l}`).join('\n') || r.out.slice(-1500));
 }

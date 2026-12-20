@@ -1,6 +1,7 @@
-// store.js - single source of truth. IndexedDB persistence (localStorage fallback), undo, audit log,
+// store.js - single source of truth. IndexedDB persistence (localStorage fallback), undo, audit log, the change journal,
 // rolling safety snapshots and cross-tab sync. The state object `S` keeps one stable identity forever.
 import { clone, todayStr, uid, debounce } from './util.js';
+import { Ledger, GENESIS, jkey, J_LO, J_HI } from './core/journal.js';
 
 export const SCHEMA = 13;
 export const EXAMS = ['UPSC', 'CA', 'MPSC', 'NEET/JEE/11th 12th', 'MBA', 'Law', 'SSC Exam', 'Railway Exam', 'PG', 'UG', '10th Standard', 'School', 'Other'];
@@ -73,9 +74,50 @@ async function dbGet() {
   try { return await dbOp('kv', 'readonly', (s) => s.get('state')); }
   catch { meta.dbOk = false; try { return JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch { return null; } }
 }
-async function dbPut(obj) {
-  try { await dbOp('kv', 'readwrite', (s) => s.put(obj, 'state')); }
-  catch { meta.dbOk = false; try { localStorage.setItem(LS_KEY, JSON.stringify(obj)); } catch { /* storage full */ } }
+/**
+ * One storage write: the state and the journal entries that produced it go into a single transaction, so they can never
+ * disagree after a crash. Journal entries live in the same object store as the state, under keys "j:0000000042".
+ */
+async function dbCommit(state, batch) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction('kv', 'readwrite'), kv = t.objectStore('kv');
+    t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    if (!batch.length) { kv.put(state, 'state'); return; }
+    const newest = kv.openCursor(IDBKeyRange.bound(J_LO, J_HI), 'prev');
+    newest.onsuccess = () => {
+      const top = newest.result ? newest.result.value : null; // another tab may have added entries since we last looked
+      ledger.alignTo(top ? { seq: top.seq, hash: top.hash } : { seq: 0, hash: GENESIS }, batch);
+      for (const e of batch) kv.add(e, jkey(e.seq)); // add, never put: an entry is never overwritten
+      kv.put(state, 'state');
+    };
+  });
+}
+async function dbPut(obj, batch = []) {
+  try { await dbCommit(obj, batch); meta.dbOk = true; }
+  catch { meta.dbOk = false; ledger.requeue(batch); try { localStorage.setItem(LS_KEY, JSON.stringify(obj)); } catch { /* storage full */ } }
+}
+
+/* ---------- change journal (see core/journal.js) ---------- */
+const deviceId = () => { try { let d = localStorage.getItem('saavli.dev'); if (!d) { d = `d_${Math.random().toString(36).slice(2, 8)}`; localStorage.setItem('saavli.dev', d); } return d; } catch { return 'd_local'; } };
+export const ledger = new Ledger({ dev: deviceId(), keep: 300 });
+/** Entries from storage, newest first. Pass the seq of the oldest one you have as `before` to get the page after it. */
+async function readRange({ before = Infinity, limit = 100 } = {}) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction('kv', 'readonly'), out = [];
+    const cur = t.objectStore('kv').openCursor(IDBKeyRange.bound(J_LO, before === Infinity ? J_HI : jkey(Math.max(0, before - 1))), 'prev');
+    cur.onsuccess = () => { const c = cur.result; if (c && out.length < limit) { out.push(c.value); c.continue(); } };
+    t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
+  });
+}
+export async function readJournal(opts = {}) {
+  if (ledger.pending.length) await saveNow();
+  try { return await readRange(opts); } catch { return ledger.tail.filter((e) => e.seq < (opts.before ?? Infinity)).slice(-(opts.limit ?? 100)).reverse(); }
+}
+async function storedJournal() {
+  try { const rows = await readRange({ limit: ledger.keep }); if (rows.length) return { head: { seq: rows[0].seq, hash: rows[0].hash }, tail: rows.reverse() }; } catch { /* no storage: the journal lives in memory this session */ }
+  return { head: { seq: 0, hash: GENESIS }, tail: [] };
 }
 
 /* ---------- snapshots (safety net before restores / resets + one per day) ---------- */
@@ -102,13 +144,22 @@ export async function restoreSnapshot(id) {
 const tabId = uid('tab');
 let bc = null;
 try { if (typeof document !== 'undefined') bc = new BroadcastChannel('saavli-sync'); } catch { /* unsupported */ }
-const flush = () => dbPut(clone(S)).then(() => { try { bc && bc.postMessage({ tabId, rev: meta.rev }); } catch { /* ignore */ } });
+// Writes run one after another, so journal entries reach storage in the order they were made. The entries and the state
+// snapshot are taken at the same moment, which is what keeps the two consistent.
+let writing = Promise.resolve();
+const flush = () => (writing = writing.catch(() => {}).then(async () => {
+  const batch = ledger.takePending(), snap = clone(S);
+  await dbPut(snap, batch);
+  try { bc && bc.postMessage({ tabId, rev: meta.rev }); } catch { /* ignore */ }
+}));
 const saveSoon = debounce(flush, 250);
 export const saveNow = () => flush();
 
-export function commit(reason = 'change') {
+/** Call after changing S. The journal records what changed; a fault in it never stops the data from being saved. */
+export function commit(reason = 'change', info) {
   meta.rev++;
   try { localStorage.setItem('saavli.theme', S.settings.theme || 'system'); } catch { /* ignore */ }
+  try { ledger.record(S, reason, info); } catch (e) { ledger.fault = String((e && e.message) || e); console.warn('journal:', ledger.fault); }
   saveSoon();
   subs.forEach((f) => f(reason));
 }
@@ -126,7 +177,7 @@ export const canUndo = () => !!undoSnap;
 export function undo() {
   if (!undoSnap) return false;
   const snap = undoSnap; undoSnap = null;
-  replaceState(JSON.parse(snap.json)); commit('undo'); return snap.label;
+  replaceState(JSON.parse(snap.json)); commit('undo', { text: `Undid: ${snap.label}` }); return snap.label;
 }
 
 export function logActivity(type, text, ref = null, doCommit = true) {
@@ -142,10 +193,13 @@ export async function loadStore() {
     Object.keys(S).forEach((k) => delete S[k]); Object.assign(S, normalize(saved));
     meta.ready = true; meta.firstRun = false;
   } else { meta.firstRun = true; meta.ready = true; }
+  const j = await storedJournal(); ledger.reset(j.head, j.tail); ledger.rebase(S);
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch { /* ignore */ }
   if (bc) bc.onmessage = async (e) => {
     if (!e.data || e.data.tabId === tabId) return;
-    const fresh = await dbGet(); if (fresh) replaceState(fresh);
+    // another tab saved: take its data and its journal, and drop any entries of ours that never reached storage
+    const [fresh, jr] = await Promise.all([dbGet(), storedJournal()]);
+    if (fresh) { replaceState(fresh); ledger.reset(jr.head, jr.tail); ledger.rebase(S); }
   };
   // one automatic safety snapshot per day
   if (!meta.firstRun) listSnapshots().then((l) => { if (!l.length || Date.now() - l[0].id > 864e5) saveSnapshot('daily'); });
