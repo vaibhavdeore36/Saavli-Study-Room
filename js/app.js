@@ -1,6 +1,6 @@
 // app.js - boot, shell (header / rail / bottom nav / banners), render loop, deep links.
 import { S, meta, loadStore, subscribe, commit, ledger, readJournal } from './store.js';
-import { $, html, raw, fmtLong, todayStr, hourLabel, plural } from './util.js';
+import { $, html, raw, fmtLong, todayStr, hourLabel, plural, downloadText } from './util.js';
 import { initEvents, register, actions, applyTheme, setRenderer, ic, toast, refreshSheet, sheetOpen, closeSheet, openSheet, sheetHead } from './ui.js';
 import { initPwa, onPwa, pwa, applyUpdate, installApp, canInstall, isIOS, setBadge } from './pwa.js';
 import { initLock, lockNow, isLocked } from './lock.js';
@@ -9,6 +9,7 @@ import { saveSettings } from './ops.js';
 import { BUILD } from './version.js';
 import { VIEWS, openPalette, openOnboarding, openSettings, handleDeepLink, backupDue } from './views/index.js';
 import { setNav } from './nav.js';
+import { registry } from './core/registry.js';
 
 let tab = 'today';
 try { tab = localStorage.getItem('saavli.tab') || 'today'; } catch { /* ignore */ }
@@ -34,6 +35,7 @@ register({
   reload: () => location.reload(),
   dismissBanner: (d) => { dismissed.add(d.id); paintBanners(); },
   backupNow: () => actions.backupDownload && actions.backupDownload(),
+  saveRawCopy: () => { if (meta.blocked && meta.blocked.raw) downloadText(`saavli-data-copy-${todayStr()}.json`, JSON.stringify(meta.blocked.raw, null, 2), 'application/json'); },
 });
 const dismissed = new Set();
 
@@ -101,11 +103,26 @@ function paintMain() {
   window.scrollTo({ top: y }); if (v.after) { try { v.after(); } catch (e) { console.error(e); } }
 }
 
+/* ---------- blocked: stored data is newer than this code, or could not be opened ---------- */
+function showBlocked() {
+  const b = meta.blocked; if (!b || document.getElementById('blocked')) return;
+  const el = document.createElement('div'); el.id = 'blocked';
+  el.className = 'fixed inset-0 z-[300] flex items-center justify-center overflow-y-auto bg-bg p-4';
+  el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'blockedTitle'); el.setAttribute('aria-describedby', 'blockedText');
+  el.innerHTML = String(html`<div class="card w-full max-w-md p-5 text-center">
+    <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-warn-bg text-warn-fg">${ic(b.kind === 'newer' ? 'refresh-cw' : 'shield-alert', 24)}</div>
+    <h1 id="blockedTitle" class="mt-3 text-lg font-extrabold">${b.title}</h1><p id="blockedText" class="mt-2 text-sm text-mute">${b.message}</p>
+    <div class="mt-4 grid gap-2"><button class="btn btn-p" data-act="reload">Reload</button>${b.raw ? html`<button class="btn btn-s" data-act="saveRawCopy">${ic('download', 16)}Download a copy of my data</button>` : ''}</div></div>`);
+  const app = document.getElementById('app'); if (app) app.inert = true; // nothing underneath can be reached while this is up
+  document.body.appendChild(el); el.querySelector('button').focus();
+}
+
 /* ---------- render loop ---------- */
 let raf = 0;
 function schedule() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; paint(); }); }
 function typing() { const a = document.activeElement; return a && $('#main').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); }
 function paint(force = true) {
+  if (meta.blocked) return showBlocked();
   if (!meta.ready || $('#app').classList.contains('hidden')) return;
   paintHeader(); paintRail(); paintNav(); paintBanners();
   if (force || !typing()) paintMain();
@@ -120,6 +137,7 @@ window.addEventListener('unhandledrejection', (e) => { console.error(e.reason); 
 async function boot() {
   initEvents(); setRenderer(schedule); setNav(go);
   const first = await loadStore();
+  if (meta.blocked) { subscribe(() => schedule()); $('#boot').remove(); showBlocked(); return; } // nothing else may start: the stored data must stay exactly as it is
   applyTheme(); initPwa((m) => toast(m, { type: 'info' })); initLock(actions);
   onPwa(() => paint(false)); subscribe(() => schedule());
   $('#boot').remove(); $('#app').classList.remove('hidden');
@@ -127,7 +145,7 @@ async function boot() {
   paint();
   if (first) openOnboarding(); else handleDeepLink({ go });
   setInterval(tick, 60000);
-  window.saavli = { S, go, commit, ledger, readJournal }; // handy for support and tests
+  window.saavli = { S, go, commit, ledger, readJournal, registry }; // handy for support and tests
 }
 boot().catch((e) => {
   console.error(e); const b = $('#boot'); if (!b) return;

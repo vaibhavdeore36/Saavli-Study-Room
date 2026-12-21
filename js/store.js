@@ -3,6 +3,7 @@
 import { clone, todayStr, dstr, uid, debounce } from './util.js';
 import { Ledger, GENESIS, jkey, J_LO, J_HI, verifyChain, verifyDeep } from './core/journal.js';
 import { applyPatch, invert } from './core/diff.js';
+import { upgrade, inspect, MIGRATIONS } from './core/migrations.js';
 
 export const SCHEMA = 13;
 export const EXAMS = ['UPSC', 'CA', 'MPSC', 'NEET/JEE/11th 12th', 'MBA', 'Law', 'SSC Exam', 'Railway Exam', 'PG', 'UG', '10th Standard', 'School', 'Other'];
@@ -27,11 +28,16 @@ export const emptyState = () => ({
   expenseCategories: ['Electricity / AC', 'Cleaner Salary', 'Other Maintenance'], seatTags: {},
 });
 
-/** Fill any missing keys so older / partial backups never crash the UI. */
-export function normalize(o) {
+/**
+ * Turn stored or imported data into a complete state of the current format: an older format is upgraded step by step
+ * (core/migrations.js), then any missing keys are filled so older or partial backups never crash the UI.
+ * `env` lets tests pretend the app is at another format version: { current, steps }.
+ */
+export function normalize(o, env = {}) {
+  const current = env.current ?? SCHEMA, { state: u } = upgrade(o, { current, steps: env.steps ?? MIGRATIONS });
   const base = emptyState();
-  const st = { ...base, ...o, settings: { ...base.settings, ...(o.settings || {}), rateCard: { ...base.settings.rateCard, ...((o.settings || {}).rateCard || {}) } } };
-  st.schema = SCHEMA;
+  const st = { ...base, ...u, settings: { ...base.settings, ...(u.settings || {}), rateCard: { ...base.settings.rateCard, ...((u.settings || {}).rateCard || {}) } } };
+  st.schema = Math.max(current, Number.isInteger(u.schema) ? u.schema : 0); // data from a newer format keeps its number: this code does not understand it, so it must not claim to
   delete st.app; delete st.exportedAt; delete st.ledger; // the envelope a backup file is wrapped in is not part of the data
   for (const k of ['students', 'waitlist', 'activity', 'cleanerServices', 'expenseCategories']) if (!Array.isArray(st[k])) st[k] = base[k];
   for (const k of ['seatLog', 'calendarLogs', 'attendance', 'dayClose', 'queues', 'seatTags']) if (!st[k] || typeof st[k] !== 'object') st[k] = {};
@@ -42,9 +48,16 @@ export function normalize(o) {
 
 /* ---------- live state ---------- */
 export const S = emptyState();
-export const meta = { rev: 0, ready: false, dbOk: true };
+/** blocked: set when the app must not write, because what is stored is newer than this code or could not be read: { kind, title, message, raw }. */
+export const meta = { rev: 0, ready: false, dbOk: true, blocked: null };
 const subs = new Set();
 export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
+/** Stop all writing. Whatever is stored stays exactly as it is; the screen explains why and offers a copy of the data. */
+function block(kind, title, message, raw = null) {
+  meta.blocked = { kind, title, message, raw }; meta.ready = false;
+  subs.forEach((f) => f('blocked'));
+}
+const NEWER = (n) => ({ title: 'This device has newer data', message: `The data on this device was saved by a newer version of Saavli (data format ${n}; this version reads up to ${SCHEMA}). Reload to get the latest version. Nothing has been changed or lost.` });
 export function replaceState(next) {
   for (const k of Object.keys(S)) delete S[k];
   Object.assign(S, normalize(next));
@@ -186,7 +199,8 @@ export async function verifyHistory({ depth = 'recent' } = {}) {
  */
 function startHistory(raw) {
   ledger.rebase(raw || S); // the state as it was stored, before the upgrade
-  ledger.record(S, 'migrate', { op: 'migrate' });
+  const up = meta.upgraded, steps = up && up.relation === 'older' && up.kind === 'saavli' ? up.steps : [];
+  ledger.record(S, 'migrate', { op: 'migrate', ...(steps.length ? { text: `Data upgraded from format ${up.schema} to ${SCHEMA}: ${steps.map((x) => x.note).join(' ')}` } : {}) });
   const lastCheck = lastCheckpoint();
   if (!lastCheck || (ledger.head.seq > lastCheck.seq && dstr(new Date(lastCheck.t)) !== todayStr())) ledger.checkpoint(S, ledger.head.seq === 0 ? { op: 'start', text: 'History started' } : {});
   if (ledger.pending.length) saveSoon();
@@ -220,6 +234,7 @@ try { if (typeof document !== 'undefined') bc = new BroadcastChannel('saavli-syn
 // snapshot are taken at the same moment, which is what keeps the two consistent.
 let writing = Promise.resolve();
 const flush = () => (writing = writing.catch(() => {}).then(async () => {
+  if (meta.blocked) return; // what is stored is newer than this code, or unreadable: never write over it
   const batch = ledger.takePending(), snap = clone(S);
   await dbPut(snap, batch);
   try { bc && bc.postMessage({ tabId, rev: meta.rev }); } catch { /* ignore */ }
@@ -302,10 +317,14 @@ export function logActivity(type, text, ref = null, doCommit = true) {
 /* ---------- boot ---------- */
 export async function loadStore() {
   const saved = await dbGet();
-  let raw = null;
+  let raw = null, next = null;
   if (saved && Array.isArray(saved.students)) {
+    if (Number.isInteger(saved.schema) && saved.schema > SCHEMA) { const m = NEWER(saved.schema); block('newer', m.title, m.message, saved); return false; }
+    // the upgraded copy is made before anything in memory changes, so a failure here leaves the stored data, and the app, untouched
+    try { next = normalize(saved); } catch (e) { block('upgrade', 'Your data could not be opened', `Saavli could not upgrade the data on this device: ${String((e && e.message) || e)} Nothing has been changed. Download a copy of your data now.`, saved); return false; }
+    meta.upgraded = inspect(saved, SCHEMA); // what the upgrade did, for the history
     raw = clone(saved); // exactly what storage held, kept to see what the upgrade to the current format changes
-    Object.keys(S).forEach((k) => delete S[k]); Object.assign(S, normalize(saved));
+    Object.keys(S).forEach((k) => delete S[k]); Object.assign(S, next);
     meta.ready = true; meta.firstRun = false;
   } else { meta.firstRun = true; meta.ready = true; }
   const j = await storedJournal(); ledger.reset(j.head, j.tail);
@@ -315,7 +334,10 @@ export async function loadStore() {
     if (!e.data || e.data.tabId === tabId) return;
     // another tab saved: take its data and its journal, and drop any entries of ours that never reached storage
     const [fresh, jr] = await Promise.all([dbGet(), storedJournal()]);
-    if (fresh) { replaceState(fresh); ledger.reset(jr.head, jr.tail); ledger.rebase(S); undoStack.length = 0; redoStack.length = 0; }
+    if (!fresh || meta.blocked) return;
+    if (Number.isInteger(fresh.schema) && fresh.schema > SCHEMA) { const m = NEWER(fresh.schema); block('newer', 'Saavli was updated in another window', m.message, fresh); return; }
+    try { replaceState(fresh); } catch (e) { block('upgrade', 'Your data could not be opened', `Saavli could not read what the other window saved: ${String((e && e.message) || e)} Nothing has been changed. Download a copy of your data now.`, fresh); return; }
+    ledger.reset(jr.head, jr.tail); ledger.rebase(S); undoStack.length = 0; redoStack.length = 0;
   };
   // one automatic safety snapshot per day
   if (!meta.firstRun) listSnapshots().then((l) => { if (!l.length || Date.now() - l[0].id > 864e5) saveSnapshot('daily'); });

@@ -6,6 +6,7 @@ import { actions, register, inputs, ic, avatar, feeChip, toast, doUndo, doRedo }
 import { go } from '../nav.js';
 import { slotsText } from '../parts.js';
 import { cfg } from '../engine.js';
+import { registry } from '../core/registry.js';
 
 const SCREENS = [['today', 'Today', 'sun'], ['seats', 'Seats', 'armchair'], ['students', 'Students', 'users'], ['fees', 'Fees', 'indian-rupee'], ['calendar', 'Calendar', 'calendar-days'], ['revenue', 'Revenue', 'chart-column']];
 const call = (name, d = {}) => () => (actions[name] ? actions[name](d) : toast('That is not available yet', { type: 'warn' }));
@@ -20,6 +21,7 @@ const commands = () => [
   ...(S.settings.lock ? [['Lock the app', 'lock', 'pin', call('lockApp')]] : []),
   ...(canUndo() ? [[`Undo: ${undoLabel()}`, 'undo-2', 'revert back undo last change', () => doUndo()]] : []),
   ...(canRedo() ? [[`Redo: ${redoLabel()}`, 'redo-2', 'redo again restore', () => doRedo()]] : []),
+  ...registry.collect('commands').map((c) => [c.label, c.icon, c.words || '', c.run]), // feature modules add their own (core/registry.js)
 ];
 
 const box = (icon) => html`<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card2 text-mute">${ic(icon, 17)}</span>`;

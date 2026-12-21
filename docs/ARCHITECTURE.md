@@ -1,0 +1,59 @@
+# How the app is built, and how to add a feature
+
+Everything runs in the browser. There is no server, no framework and no bundler: plain ES modules, Tailwind compiled to one CSS file, and a service worker that precaches the lot. The data lives in IndexedDB on the device.
+
+## The pieces
+
+| Where | What it is |
+| --- | --- |
+| `js/engine.js` | Seats and fees as pure functions. No screen code, no storage. |
+| `js/ops.js` | Every operation that changes data (admit, pay, void, move a seat, close a day...). Each one is audit-logged and goes through `mutate()`. |
+| `js/store.js` | The state `S`, IndexedDB, snapshots, tab sync, undo and redo, and the guards described below. |
+| `js/core/` | Infrastructure with no knowledge of the hall: `sha256`, `diff` (patches), `journal` (the hash chain), `explain` (entries in plain words), `registry` (plug-in points), `migrations` (data formats). |
+| `js/views/` | One file per screen or sheet. Each registers its actions with `register({...})` from `ui.js`; `views/index.js` lists the tabs and imports every feature module. |
+| `js/lib/` | Where the logic of a feature goes (pure functions, no DOM), as features arrive. |
+| `tests/` | Unit tests next to the code they test, a golden-master money scenario, and browser flows in `tests/e2e/`. |
+
+A change travels one way: a view calls an op, the op changes `S` inside `mutate()`, `commit()` records the patch in the journal (see `JOURNAL.md`), and the state and the journal entry are written to IndexedDB in one transaction.
+
+## Adding a feature
+
+1. **Logic first.** Put the calculation in `js/lib/<feature>.js` as pure functions of the state, and test it in `tests/<feature>.test.mjs`. Anything that touches money also gets a step in the golden-master scenario (`tests/scenario.mjs`).
+2. **A screen.** Add `js/views/<feature>.js`. Register its actions, build its sheet with `openSheet`, and import it from `views/index.js`. Reuse the helpers in `ui.js` and `parts.js` and the classes in `src/tailwind.css`.
+3. **Plug in, don't edit other screens.** Ask the registry to show your feature where people look:
+
+   ```js
+   import { registry } from '../core/registry.js';
+   registry.register('attention', { id: 'aging', order: 30, provide: () => oldDues().length ? [{ tone: 'warn', icon: 'clock', title: '...', text: '...', act: 'openAging', btn: 'Review' }] : [] });
+   registry.register('commands', { id: 'aging', provide: () => [{ label: 'Arrears aging', icon: 'clock', words: 'overdue old dues', run: () => actions.openAging() }] });
+   ```
+
+   | Point | Shown in | An item is |
+   | --- | --- | --- |
+   | `attention` | Today, "Needs your attention" | `{ tone, icon, title, text, act, btn }` (optional `id`, `f`, `tab`, `date` go to the button) |
+   | `commands` | Search and commands (Ctrl/Cmd+K) | `{ label, icon, run }` (optional `words` for search) |
+
+   A contribution that throws, or returns a malformed item, is skipped and noted in `registry.faults`; it cannot blank Today or the search. `order` sets the position, `enabled` is a kill switch. A new point is one entry in `POINTS` in `core/registry.js` plus the screen that asks for it with `registry.collect(point, ctx)`.
+4. **Data.** A new optional field needs nothing but a default in `emptyState()` or `DEFAULT_SETTINGS()`: `normalize()` fills it for older data. A change to what existing records look like needs a **migration step** (below).
+5. **Tests in the browser.** Add a flow to `tests/e2e/` (see `lib.mjs`), keep the console clean, and run the whole suite with `npm run test:all` before pushing. `npm run build` regenerates the service worker list and the version.
+
+## Data formats and upgrades
+
+The stored data carries a format number, `schema` (`SCHEMA` in `store.js`, currently 13, the first). `core/migrations.js` holds the steps that turn format N into N + 1:
+
+```js
+{ from: 13, to: 14, note: 'Every student gets a check-in token.', up(state) { for (const s of state.students) s.qr ||= newToken(); } }
+```
+
+- `up()` edits a private copy and must be safe to run twice. `note` is shown to the owner in the restore preview and in the history entry that records the upgrade.
+- `normalize()` runs the steps for anything it loads: the device's own data, a backup file, a safety snapshot. A step that fails leaves the original untouched.
+- Add a unit test with a small sample of format N, then raise `SCHEMA`. `tests/core-migrations.test.mjs` fails if a step is missing or out of order.
+
+**Newer data is never touched by older code.** A backup from a newer format is refused with a clear message. If the device itself holds newer data (an out-of-date window, a rolled-back deployment), the app stops and shows a screen with *Reload* and *Download a copy of my data*; from that moment nothing is written, so the stored data stays exactly as it was. The same stop applies when an upgrade fails. `tests/e2e/upgrade.mjs` proves each case against the real storage.
+
+## Rules that keep the money trustworthy
+
+- Money moves only through ops in `ops.js`, so it is always audit-logged, journaled and undoable.
+- Receipts are numbered once and never reused, even after an undo. Voided receipts stay.
+- Features add their own records and fields; they never rewrite another feature's.
+- If a change alters a single rupee in the golden scenario, the test fails and the difference must be reviewed before it is accepted.

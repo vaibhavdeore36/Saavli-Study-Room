@@ -6,6 +6,7 @@ import { ic, register, toast } from '../ui.js';
 import { toggleCleaner } from '../ops.js';
 import { canInstall, isIOS, isStandalone } from '../pwa.js';
 import { statTile, sectionTitle, progress, seatState, SEAT_TONE, duesTotal } from '../parts.js';
+import { registry } from '../core/registry.js';
 
 export function attention() {
   const items = [], today = todayStr(), h = new Date().getHours(), act = activeStudents(), live = liveNow();
@@ -27,7 +28,7 @@ export function attention() {
   const rem = []; for (let i = -3; i <= 0; i++) { const d = addDays(today, i); ((S.calendarLogs[d] || {}).reminders || []).filter((r) => !r.done).forEach((r) => rem.push({ r, d })); }
   rem.slice(0, 3).forEach(({ r, d }) => items.push({ tone: 'info', icon: 'bell', title: r.text, text: d === today ? 'Reminder for today' : `Reminder from ${fmtDay(d)}`, act: 'openDay', date: d, btn: 'Open' }));
   if (h >= 11 && live.isOpen && !(S.calendarLogs[today] || {}).cleanerPresent) items.push({ tone: 'info', icon: 'brush-cleaning', title: 'Cleaner not marked today', text: 'Mark attendance so the monthly cleaning log stays accurate.', act: 'cleanerToday', btn: 'Mark present' });
-  return items;
+  return [...items, ...registry.collect('attention', { today, hour: h })]; // feature modules add their own items (core/registry.js)
 }
 
 const TONE = { bad: 'border-bad-bd bg-bad-bg text-bad-fg', warn: 'border-warn-bd bg-warn-bg text-warn-fg', info: 'border-info-bd bg-info-bg text-info-fg', ok: 'border-ok-bd bg-ok-bg text-ok-fg' };

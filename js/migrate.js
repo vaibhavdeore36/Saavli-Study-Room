@@ -1,5 +1,6 @@
 // migrate.js - turns a V3 (single-file build) backup into the current schema, and validates any backup.
 import { SCHEMA, emptyState, normalize } from './store.js';
+import { inspect, describeFormat } from './core/migrations.js';
 import { uid, ymAdd, ymIdx, ymFromIdx, pad, todayStr, sum } from './util.js';
 
 const ym = (y, m) => `${y}-${pad(m)}`;
@@ -67,9 +68,15 @@ export function fromV3(o) {
   return st;
 }
 
-/** Accepts any backup object (current, or V3) and returns a normalised current-schema state, or throws. */
+/**
+ * Accepts any backup object (V3, an earlier format of this app, or the current one) and returns a normalised current-format
+ * state, or throws. A backup from a newer version is refused: an older app cannot know what it would damage.
+ */
 export function importAny(obj) {
   if (!obj || typeof obj !== 'object' || !Array.isArray(obj.students)) throw new Error('This file does not look like a Saavli backup.');
-  if (obj.schema >= SCHEMA) return normalize(obj);
-  return normalize(fromV3(obj));
+  const fmt = inspect(obj, SCHEMA);
+  if (fmt.relation === 'newer') throw new Error(describeFormat(fmt, SCHEMA).text);
+  return normalize(fmt.kind === 'v3' ? fromV3(obj) : obj); // normalize() also brings an earlier format up to date
 }
+/** What the restore preview should say about the file's format (V3 conversion, upgrade), or null. */
+export const formatNote = (obj) => describeFormat(inspect(obj, SCHEMA), SCHEMA);

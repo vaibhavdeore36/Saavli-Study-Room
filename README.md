@@ -69,14 +69,14 @@ Dates no longer shift by a day in India (UTC bug). The Due Day setting now does 
 
 ```
 npm install        # dev tools only: Tailwind, Chart.js, QR, icons, font
-npm test           # unit tests: fees, V3 migration, change journal, undo (Node 20+)
+npm test           # unit tests: fees, V3 migration, change journal, undo, upgrades (Node 20+)
 npm run build      # recompiles the CSS and writes sw.js with a fresh version
 npm start          # serves the folder
 ```
 
 Run `npm run build` after changing anything under `js/`, `css/` or `index.html`, so every installed copy picks up the change. `npm run build:icons-png` and `npm run build:screenshots` need Playwright (`npm i -D playwright`).
 
-Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every change, audit-logged and undoable), `js/store.js` (IndexedDB, snapshots, tab sync, undo), `js/core/*` (change journal: hashing, patches, verification, plain-language explanations), `js/views/*` (one file per screen). There is no framework or bundler. `docs/JOURNAL.md` explains the journal.
+Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every change, audit-logged and undoable), `js/store.js` (IndexedDB, snapshots, tab sync, undo), `js/core/*` (change journal: hashing, patches, verification, plain-language explanations; the plug-in registry; versioned data upgrades), `js/views/*` (one file per screen). There is no framework or bundler. `docs/ARCHITECTURE.md` explains how to add a feature and how data formats are upgraded; `docs/JOURNAL.md` explains the journal.
 
 ## Honest limits
 
@@ -84,6 +84,7 @@ Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every chan
 - WhatsApp messages open WhatsApp with the text filled in. You tap send, the app cannot send on its own.
 - The UPI QR requests an exact amount, but the app cannot see whether the payment arrived. Confirm in your UPI app, then record it.
 - Browsers can clear storage of sites that are never installed. Install the app and keep backups.
+- Data written by a newer version of the app is never opened by an older one: backups are refused with a message, and a window that is out of date stops and offers a copy of the data instead of writing over it.
 - The history check is **tamper-evident, not tamper-proof**. It finds a changed amount, a deleted payment or a rewritten entry made behind the app's back, but it cannot stop someone who can run code in the browser and rewrites the data and the history together. The seals on receipts and in backups are what such a rewrite cannot match.
 - "Who made this change" is only as reliable as the **acting as** selector; it is not a login. Attendance marks are not part of the history, and backups carry the seal, not the history itself.
 

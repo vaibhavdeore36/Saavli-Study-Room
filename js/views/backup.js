@@ -1,7 +1,7 @@
 // backup.js - backups (plain JSON or AES-GCM encrypted), restore with a preview, safety snapshots, demo data and erase.
 // The data only lives in this browser, so this screen is the insurance policy. V3 backups are accepted and converted.
-import { S, SCHEMA, meta, emptyState, replaceState, commit, saveNow, saveSnapshot, listSnapshots, restoreSnapshot, logActivity, ledger, matchSeal } from '../store.js';
-import { importAny } from '../migrate.js';
+import { S, meta, emptyState, replaceState, commit, saveNow, saveSnapshot, listSnapshots, restoreSnapshot, logActivity, ledger, matchSeal } from '../store.js';
+import { importAny, formatNote } from '../migrate.js';
 import { html, todayStr, daysBetween, fmtDate, b64, clone, shareOrDownload, plural, sum, inr } from '../util.js';
 import { ic, register, actions, openSheet, sheetHead, refreshSheet, closeSheet, toast, confirmBox, promptBox } from '../ui.js';
 import { saveSettings } from '../ops.js';
@@ -66,12 +66,12 @@ async function readBackup(file) {
       if (!pass) return;
       o = await decryptBackup(o, pass);
     }
-    pending = { st: importAny(o), v3: !(o.schema >= SCHEMA), name: file.name, at: o.exportedAt || '', seal: await sealNote(o.ledger) };
+    pending = { st: importAny(o), fmt: formatNote(o), name: file.name, at: o.exportedAt || '', seal: await sealNote(o.ledger) };
     openSheet(previewSheet, { push: true });
   } catch (e) { toast(String(e.message || e), { type: 'bad', ms: 5000 }); }
 }
 /** Open the restore preview for an already-parsed backup object (used by onboarding for old V3 data on this device). */
-export function previewImport(obj, name) { try { pending = { st: importAny(obj), v3: !(obj.schema >= SCHEMA), name, at: '', local: true }; openSheet(previewSheet, { push: true }); } catch (e) { toast(String(e.message || e), { type: 'bad' }); } }
+export function previewImport(obj, name) { try { pending = { st: importAny(obj), fmt: formatNote(obj), name, at: '', local: true }; openSheet(previewSheet, { push: true }); } catch (e) { toast(String(e.message || e), { type: 'bad' }); } }
 function pickFile() {
   const inp = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,.txt,.saavli,application/json,text/plain' });
   inp.style.display = 'none'; document.body.appendChild(inp);
@@ -81,12 +81,12 @@ function pickFile() {
 const live = (p) => p.filter((x) => !x.voided);
 function previewSheet() {
   if (!pending) return html`${sheetHead('Restore')}<p class="muted">Nothing selected.</p>`;
-  const { st, v3, name, at, seal } = pending, act = st.students.filter((s) => s.status === 'ACTIVE').length, pays = st.students.flatMap((s) => live(s.payments));
+  const { st, fmt, name, at, seal } = pending, act = st.students.filter((s) => s.status === 'ACTIVE').length, pays = st.students.flatMap((s) => live(s.payments));
   return html`${sheetHead('Restore this backup?', name)}
     <div class="grid grid-cols-2 gap-2">${statTile('Active students', act)}${statTile('Past students', st.students.length - act)}${statTile('Receipts', pays.length)}${statTile('Fees recorded', inr(sum(pays, (p) => p.amount)))}</div>
     <div class="mt-3 space-y-1 text-[13px] text-mute"><div>${st.settings.hallName} · ${plural(st.settings.totalSeats, 'seat')} · ${plural(Object.keys(st.calendarLogs).length, 'day')} of logs · ${plural(st.waitlist.length, 'waitlist entry', 'waitlist entries')}</div>${at ? html`<div>Backup made on ${fmtDate(at.slice(0, 10))}</div>` : ''}</div>
     ${seal ? html`<div class="mt-3 rounded-xl border p-3 text-[13px] ${seal.tone === 'ok' ? 'border-ok-bd bg-ok-bg text-ok-fg' : seal.tone === 'warn' ? 'border-warn-bd bg-warn-bg text-warn-fg' : 'border-info-bd bg-info-bg text-info-fg'}">${ic(seal.tone === 'ok' ? 'shield-check' : 'fingerprint', 14)} <b>History seal.</b> ${seal.text}</div>` : ''}
-    ${v3 ? html`<div class="mt-3 rounded-xl border border-info-bd bg-info-bg p-3 text-[13px] text-info-fg">${ic('info', 14)} This is an older Saavli V3 backup. It will be converted: students, fees, calendar logs and the waitlist carry over.</div>` : ''}
+    ${fmt ? html`<div class="mt-3 rounded-xl border border-info-bd bg-info-bg p-3 text-[13px] text-info-fg">${ic('info', 14)} ${fmt.text}</div>` : ''}
     <div class="mt-3 rounded-xl border border-warn-bd bg-warn-bg p-3 text-[13px] text-warn-fg">${ic('triangle-alert', 14)} This replaces everything on this device. A safety snapshot is saved first, so you can go back from Backup and data.</div>
     <div class="mt-4 flex gap-2"><button class="btn btn-s flex-1" data-act="sheetBack">Cancel</button><button class="btn btn-bad flex-1" data-act="restoreApply">Replace my data</button></div>`;
 }

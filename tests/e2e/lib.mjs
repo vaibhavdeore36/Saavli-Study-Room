@@ -28,7 +28,7 @@ export const check = (name, ok, extra = '') => { n++; if (!ok) bad++; console.lo
 /** Prints the tally and sets a failing exit code when any check failed. Console warnings are reported, not failed. */
 export const summary = (errs = []) => {
   console.log(`\n${n - bad}/${n} checks passed; console issues: ${errs.length}`);
-  if (errs.length) console.log(errs.slice(0, 8).join('\n'));
+  for (const e of errs.slice(0, 8)) console.log(`NOTE  console: ${e.split('\n')[0].slice(0, 300)}`); // the runner shows NOTE lines with -v
   process.exitCode = bad ? 1 : 0;
 };
 /** True when a command-line tool (pdftotext, pdftoppm ...) is installed, so flows can skip checks that need it. */
