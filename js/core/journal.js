@@ -31,6 +31,16 @@ export const canon = (v) => JSON.stringify(v, sortKeys);
 export const stateHash = (v) => sha256(canon(v));
 export const hashEntry = (e) => { const { hash, ...rest } = e; return sha256(e.prev + canon(rest)); };
 /** Storage key of an entry; sorts in sequence order. */
+/** The seal as people read and copy it: "#4821 · 9f3a1c07" (sequence number and the first characters of the fingerprint). */
+export const sealLabel = (seal) => `#${seal.seq} · ${String(seal.hash || '').slice(0, 8)}`;
+/**
+ * Reads a seal back from text: "#4821 · 9f3a1c07", "4821 9f3a1c07", "Ledger #4821-9f3a1c07abcd" -> { seq, hex } or null.
+ * Only spaces and punctuation may separate the two parts: hex digits that look like letters must never be taken as a separator.
+ */
+export function parseSeal(text) {
+  const m = String(text || '').match(/(\d{1,10})[\s\u00b7\-:|,.]+([0-9a-f]{6,64})\b/i);
+  return m ? { seq: Number(m[1]), hex: m[2].toLowerCase() } : null;
+}
 export const jkey = (seq) => `j:${String(seq).padStart(10, '0')}`;
 export const J_LO = 'j:', J_HI = 'j:\uffff';
 

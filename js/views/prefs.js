@@ -40,10 +40,10 @@ forms.catAdd = (f) => addName(f, S.expenseCategories, addCategory, 'Category');
 function lookSheet() {
   const s = S.settings;
   return html`${sheetHead('Appearance and privacy')}
-    <div class="card p-4"><div class="text-sm font-bold">Theme</div><div class="seg mt-2" role="radiogroup" aria-label="Theme">${[['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => html`<button class="${s.theme === k ? 'on' : ''}" role="radio" aria-checked="${s.theme === k}" data-act="setTheme" data-v="${k}">${l}</button>`)}</div>
+    <div class="card p-4"><div class="text-sm font-bold">Theme</div><div class="seg mt-2" role="radiogroup" aria-label="Theme">${[['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => html`<button class="${s.theme === k ? 'on' : ''}" role="radio" aria-checked="${String(s.theme === k)}" data-act="setTheme" data-v="${k}">${l}</button>`)}</div>
       <p class="muted mt-2">Auto follows your phone's dark mode. Dark is easier on the eyes in a late-night hall.</p></div>
     <div class="card mt-3 p-4"><div class="flex items-start gap-3"><div class="min-w-0 flex-1"><div class="text-sm font-bold">Privacy mode</div><p class="muted mt-0.5">Blurs money and names so nothing private shows while a student stands at the desk. Press and hold a blurred value to read it. The eye button in the top bar switches it quickly.</p></div>
-      <button class="btn ${s.privacy ? 'btn-p' : 'btn-s'} btn-sm" data-act="togglePrivacy" aria-pressed="${!!s.privacy}">${s.privacy ? 'On' : 'Off'}</button></div></div>`;
+      <button class="btn ${s.privacy ? 'btn-p' : 'btn-s'} btn-sm" data-act="togglePrivacy" aria-pressed="${String(!!s.privacy)}">${s.privacy ? 'On' : 'Off'}</button></div></div>`;
 }
 
 /* ---------- security ---------- */

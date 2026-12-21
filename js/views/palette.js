@@ -15,7 +15,7 @@ const commands = () => [
   ['Message studio', 'message-circle', 'whatsapp remind send', call('msgStudio')], ['Find a free seat', 'search', 'available vacancy', call('findSeat')],
   ['Repack seats', 'shuffle', 'optimise optimize consolidate free up', call('repack')], ["Close today's cash", 'calculator', 'day close reconcile', call('openDayClose')],
   ["Print this month's report", 'printer', 'pdf export', call('printReport')], ['Print seat QR stickers', 'qr-code', 'labels print', call('stickersAll')],
-  ['Back up now', 'download', 'save export', call('backupDownload')], ['Open Settings', 'settings', 'preferences hall upi rate card', call('settings')],
+  ['Back up now', 'download', 'save export', call('backupDownload')], ['Open history', 'history', 'audit log changes who changed ledger verify tamper seal receipt check', call('openHistory')], ['Open Settings', 'settings', 'preferences hall upi rate card', call('settings')],
   ['Switch light or dark', 'moon', 'theme', call('toggleTheme')], ['Toggle privacy mode', 'eye-off', 'blur hide', call('togglePrivacy')],
   ...(S.settings.lock ? [['Lock the app', 'lock', 'pin', call('lockApp')]] : []),
   ...(canUndo() ? [[`Undo: ${undoLabel()}`, 'undo-2', 'revert back undo last change', () => doUndo()]] : []),
@@ -54,7 +54,7 @@ let q = '', sel = 0, flat = [], lastFocus = null;
 function paintList() {
   const groups = build(q); flat = groups.flatMap(([, rows]) => rows); let i = -1;
   if (sel >= flat.length) sel = Math.max(0, flat.length - 1);
-  $('#palList').innerHTML = String(flat.length ? html`${groups.map(([title, rows]) => html`<div class="px-2.5 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-faint">${title}</div>${rows.map((r) => { i++; return html`<button class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left ${i === sel ? 'bg-acc-bg' : 'hover:bg-card2'}" data-act="palRun" data-i="${i}" role="option" id="pal-${i}" aria-selected="${i === sel}">${r.lead}<span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold">${r.label}</span>${r.sub ? html`<span class="block truncate text-[11px] text-mute">${r.sub}</span>` : ''}</span>${r.right || ''}</button>`; })}`)}`
+  $('#palList').innerHTML = String(flat.length ? html`${groups.map(([title, rows]) => html`<div class="px-2.5 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-faint">${title}</div>${rows.map((r) => { i++; return html`<button class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left ${i === sel ? 'bg-acc-bg' : 'hover:bg-card2'}" data-act="palRun" data-i="${i}" role="option" id="pal-${i}" aria-selected="${String(i === sel)}">${r.lead}<span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold">${r.label}</span>${r.sub ? html`<span class="block truncate text-[11px] text-mute">${r.sub}</span>` : ''}</span>${r.right || ''}</button>`; })}`)}`
     : html`<div class="px-4 py-8 text-center text-sm text-mute">Nothing matches "${q}". Try a name, a phone number or a seat like #12.</div>`);
   const el = document.getElementById(`pal-${sel}`); if (el) el.scrollIntoView({ block: 'nearest' });
 }

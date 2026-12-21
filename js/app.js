@@ -57,7 +57,7 @@ function paintHeader() {
     <div class="flex shrink-0 items-center gap-1.5">
       <button class="hb-tile hidden sm:flex lg:hidden" data-act="palette" aria-label="Search">${ic('search', 19)}</button>
       <button class="hidden min-h-[40px] items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-3 text-xs font-bold text-white transition hover:bg-white/25 lg:inline-flex" data-act="palette">${ic('search', 14)}Search or jump to… <span class="rounded border border-white/30 px-1.5 text-[10px]">Ctrl K</span></button>
-      <button class="hb-tile hidden sm:flex" data-act="togglePrivacy" aria-label="Privacy mode" aria-pressed="${!!S.settings.privacy}">${ic(S.settings.privacy ? 'eye-off' : 'eye', 19)}</button>
+      <button class="hb-tile hidden sm:flex" data-act="togglePrivacy" aria-label="Privacy mode" aria-pressed="${String(!!S.settings.privacy)}">${ic(S.settings.privacy ? 'eye-off' : 'eye', 19)}</button>
       <button class="hb-tile hidden sm:flex" data-act="toggleTheme" aria-label="Toggle dark mode">${ic(dark ? 'sun' : 'moon', 19)}</button>
       ${lockOn ? html`<button class="hb-tile" data-act="lockApp" aria-label="Lock app">${ic('lock', 19)}</button>` : ''}
       <button class="hb-btn !px-3 sm:!px-3.5" data-act="admit">${ic('plus', 16)}Admit</button>

@@ -9,7 +9,7 @@ await pg.goto(URL_, { waitUntil: 'networkidle' });
 await pg.evaluate(async () => { const { buildDemo } = await import('./js/demo.js'); const { replaceState } = await import('./js/store.js'); replaceState(buildDemo()); });
 await pg.evaluate(axeSource); // evaluate is not subject to the page's CSP, addScriptTag is
 const scan = () => pg.evaluate(async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'best-practice'], resultTypes: ['violations'] })).violations.map((v) => `${v.id}(${v.nodes.length}) e.g. ${v.nodes[0].target.join(' ').slice(0, 70)}`));
-const SHEETS = [['student profile', 'openStudent', 'FIRST'], ['collect fees', 'collectFee', {}], ['admit', 'admit', {}], ['settings', 'settings', {}]];
+const SHEETS = [['student profile', 'openStudent', 'FIRST'], ['collect fees', 'collectFee', {}], ['admit', 'admit', {}], ['settings', 'settings', {}], ['history', 'openHistory', {}]];
 for (const dark of [false, true]) {
   const theme = dark ? 'dark' : 'light';
   await pg.evaluate((d) => document.documentElement.classList.toggle('dark', d), dark);

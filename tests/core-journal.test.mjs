@@ -1,7 +1,7 @@
 process.env.TZ = 'Asia/Kolkata';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Ledger, GENESIS, LIMITS, view, verifyChain, verifyDeep, hashEntry, canon, jkey, describe, stateHash } from '../js/core/journal.js';
+import { Ledger, GENESIS, LIMITS, view, verifyChain, verifyDeep, hashEntry, canon, jkey, describe, stateHash, parseSeal, sealLabel } from '../js/core/journal.js';
 import { applyPatch, invert, copy, eq } from '../js/core/diff.js';
 import { S, ledger } from '../js/store.js';
 import { runScenario } from './scenario.mjs';
@@ -191,7 +191,9 @@ test('replay: the scripted scenario is journaled; forward and backward replay re
   const entries = ledger.tail.slice();
   assert.ok(entries.length > 40, `entries: ${entries.length}`);
   assert.deepEqual(verifyChain(entries, { seal: { seq: ledger.head.seq, hash: ledger.head.hash } }).ok, true);
-  assert.deepEqual([...new Set(entries.map((e) => e.kind))].sort(), ['change', 'undo']);
+  // this ledger started empty (the app writes a checkpoint when it starts), so the first change is followed by one
+  assert.deepEqual([...new Set(entries.map((e) => e.kind))].sort(), ['change', 'checkpoint', 'undo']);
+  assert.deepEqual(entries.flatMap((e, i) => (e.kind === 'checkpoint' ? [i] : [])), [1], 'one checkpoint, right after the first change');
   assert.ok(entries.every((e) => e.text && e.text !== 'Data changed' && e.op), 'every entry says what happened');
   const money = entries.filter((e) => e.op === 'pay' || e.op === 'void'); assert.ok(money.length >= 4); assert.ok(money.every((e) => e.act && e.ref !== undefined));
 
@@ -217,4 +219,16 @@ test('journal cost: recording a change is cheap on a large state', () => {
   for (let k = 0; k < 20; k++) { st.students[300 + k].payments.push({ id: `new_${k}`, amount: 600, date: '2026-12-19' }); log(st, 'pay', 'paid'); const t0 = performance.now(); l.record(st, 'change'); times.push(performance.now() - t0); }
   times.sort((a, b) => a - b); const median = times[10];
   assert.ok(median < 40, `median ${median.toFixed(1)} ms`);
+});
+
+test('a seal is printed as "#seq · fingerprint" and read back from however it was typed or copied', () => {
+  const hash = 'beda3330aafd53614811d1a0fbf842a0816b5613c151789bf757ce9f162e0ed7';
+  assert.equal(sealLabel({ seq: 5, hash }), '#5 · beda3330');
+  assert.deepEqual(parseSeal('#5 · beda3330'), { seq: 5, hex: 'beda3330' }, 'letters that are valid hex digits are not separators');
+  assert.deepEqual(parseSeal('5 beda3330'), { seq: 5, hex: 'beda3330' });
+  assert.deepEqual(parseSeal('Ledger #4821-9F3A1C07ABCD'), { seq: 4821, hex: '9f3a1c07abcd' });
+  assert.deepEqual(parseSeal(`Saavli ledger ${sealLabel({ seq: 12, hash })} (${hash})`), { seq: 12, hex: 'beda3330' }, 'the copied text reads back');
+  assert.deepEqual(parseSeal('#7 : 12345678'), { seq: 7, hex: '12345678' }, 'a fingerprint made only of digits');
+  assert.deepEqual(parseSeal('  #30 |deadbeef '), { seq: 30, hex: 'deadbeef' });
+  for (const bad of ['hello', '', null, undefined, '#5', '#5 · abc', '#5 · zzzzzzzz', 'beda3330']) assert.equal(parseSeal(bad), null, String(bad));
 });

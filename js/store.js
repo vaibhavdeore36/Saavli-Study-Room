@@ -32,6 +32,7 @@ export function normalize(o) {
   const base = emptyState();
   const st = { ...base, ...o, settings: { ...base.settings, ...(o.settings || {}), rateCard: { ...base.settings.rateCard, ...((o.settings || {}).rateCard || {}) } } };
   st.schema = SCHEMA;
+  delete st.app; delete st.exportedAt; delete st.ledger; // the envelope a backup file is wrapped in is not part of the data
   for (const k of ['students', 'waitlist', 'activity', 'cleanerServices', 'expenseCategories']) if (!Array.isArray(st[k])) st[k] = base[k];
   for (const k of ['seatLog', 'calendarLogs', 'attendance', 'dayClose', 'queues', 'seatTags']) if (!st[k] || typeof st[k] !== 'object') st[k] = {};
   if (!st.settings.admins.length) st.settings.admins = ['Admin'];
@@ -116,6 +117,19 @@ export async function readJournal(opts = {}) {
   if (ledger.pending.length) await saveNow();
   try { return await readRange(opts); } catch { return ledger.tail.filter((e) => e.seq < (opts.before ?? Infinity)).slice(-(opts.limit ?? 100)).reverse(); }
 }
+/**
+ * How a seal (sequence number and the start of a fingerprint, from a receipt or a backup) relates to the history on this device:
+ * 'match' (that change is in this history, exactly as sealed), 'differs' (a change with that number exists but is not the same),
+ * 'ahead' (this history has not got that far yet) or 'gone' (older than what this device keeps).
+ */
+export async function matchSeal(seq, hex) {
+  const head = ledger.head.seq;
+  if (!(seq >= 1)) return { state: 'gone', head };
+  if (seq > head) return { state: 'ahead', head };
+  let e; try { [e] = await readJournal({ before: seq + 1, limit: 1 }); } catch { /* treated as gone */ }
+  if (!e || e.seq !== seq) return { state: 'gone', head };
+  return { state: e.hash.startsWith(String(hex).toLowerCase()) ? 'match' : 'differs', entry: e, head };
+}
 async function storedJournal() {
   try { const rows = await readRange({ limit: ledger.keep }); if (rows.length) return { head: { seq: rows[0].seq, hash: rows[0].hash }, tail: rows.reverse() }; } catch { /* no storage: the journal lives in memory this session */ }
   return { head: { seq: 0, hash: GENESIS }, tail: [] };
@@ -150,12 +164,14 @@ export async function journalStats() {
  * Returns { ok: true | false | null, chain, deep, entries }; null means there was nothing to compare yet.
  */
 export async function verifyHistory({ depth = 'recent' } = {}) {
+  const stop = depth === 'all' ? () => false : (e) => !!e.st;
   for (let attempt = 0; attempt < 3; attempt++) {
-    if (ledger.pending.length) await saveNow();
+    if (ledger.pending.length) await saveNow(); // best effort: when storage refuses, the entries stay in memory and are checked from there
     const at = ledger.head.seq;
-    let rows; try { rows = await readWhile(depth === 'all' ? () => false : (e) => !!e.st); } catch { return { ok: null, why: 'The history could not be read from this browser.' }; }
-    if (ledger.head.seq !== at || ledger.pending.length) continue; // something changed while reading: try again
-    const entries = rows.reverse();
+    let rows = null; if (meta.dbOk && !ledger.pending.length) { try { rows = await readWhile(stop); } catch { /* checked from memory instead */ } }
+    if (!rows) { rows = []; for (let i = ledger.tail.length - 1; i >= 0; i--) { rows.push(ledger.tail[i]); if (stop(ledger.tail[i])) break; } }
+    if (ledger.head.seq !== at) continue; // something changed while reading: try again
+    const entries = rows.slice().reverse();
     const chain = verifyChain(entries, { seal: { seq: ledger.head.seq, hash: ledger.head.hash } });
     if (!chain.ok) return { ok: false, chain, entries: entries.length };
     const deep = verifyDeep(entries, S, { depth });
@@ -171,7 +187,7 @@ export async function verifyHistory({ depth = 'recent' } = {}) {
 function startHistory(raw) {
   ledger.rebase(raw || S); // the state as it was stored, before the upgrade
   ledger.record(S, 'migrate', { op: 'migrate' });
-  const lastCheck = [...ledger.tail].reverse().find((e) => e.st);
+  const lastCheck = lastCheckpoint();
   if (!lastCheck || (ledger.head.seq > lastCheck.seq && dstr(new Date(lastCheck.t)) !== todayStr())) ledger.checkpoint(S, ledger.head.seq === 0 ? { op: 'start', text: 'History started' } : {});
   if (ledger.pending.length) saveSoon();
 }
@@ -211,15 +227,23 @@ const flush = () => (writing = writing.catch(() => {}).then(async () => {
 const saveSoon = debounce(flush, 250);
 export const saveNow = () => flush();
 
-/** Call after changing S. The journal records what changed; a fault in it never stops the data from being saved. */
+/** The newest entry that carries a fingerprint of all the data (from the part of the history kept in memory). */
+function lastCheckpoint() { for (let i = ledger.tail.length - 1; i >= 0; i--) if (ledger.tail[i].st) return ledger.tail[i]; return null; }
+
+/** Call after changing S. The journal records what changed; a fault in it never stops the data from being saved. Returns the entry it wrote, or null. */
 export function commit(reason = 'change', info) {
   meta.rev++;
   try { localStorage.setItem('saavli.theme', S.settings.theme || 'system'); } catch { /* ignore */ }
   let entry = null;
-  try { entry = ledger.record(S, reason, info); } catch (e) { ledger.fault = String((e && e.message) || e); console.warn('journal:', ledger.fault); }
+  try {
+    entry = ledger.record(S, reason, info);
+    // the first change of a new day (or after a very long run of changes) also gets a checkpoint, so checking never has to look back further than that
+    if (entry && !entry.st) { const c = lastCheckpoint(); if (!c || dstr(new Date(c.t)) !== todayStr()) ledger.checkpoint(S, c ? {} : { text: 'Checkpoint' }); }
+  } catch (e) { ledger.fault = String((e && e.message) || e); console.warn('journal:', ledger.fault); }
   if (entry && entry.kind !== 'undo' && entry.kind !== 'redo') { redoStack.length = 0; if (entry.kind === 'restore') undoStack.length = 0; } // a new change ends the redo chain; a replaced state ends undo
   saveSoon();
   subs.forEach((f) => f(reason));
+  return entry; // the change itself, never a checkpoint that was added after it; null when nothing was recorded
 }
 
 /* ---------- undo and redo ----------
@@ -240,12 +264,8 @@ export const undoHandle = () => undoStack.at(-1) || null;
 export function mutate(fn, opts = {}) {
   const out = fn(S);
   if (opts.log) logActivity(opts.log.type, opts.log.text, opts.log.ref, false);
-  const before = ledger.head.seq;
-  commit(opts.reason || 'change');
-  if (opts.undo && ledger.head.seq > before) {
-    const entry = ledger.tail.at(-1);
-    if (entry.ch) { undoStack.push({ entry, label: opts.undo === true ? 'change' : opts.undo }); if (undoStack.length > 50) undoStack.shift(); }
-  }
+  const entry = commit(opts.reason || 'change');
+  if (opts.undo && entry?.ch) { undoStack.push({ entry, label: opts.undo === true ? 'change' : opts.undo }); if (undoStack.length > 50) undoStack.shift(); }
   return out;
 }
 
@@ -257,8 +277,8 @@ export function undo(handle) {
   if (!res.ok) return { ok: false, reason: 'conflict', label: item.label, conflicts: res.conflicts };
   undoStack.splice(i, 1);
   logActivity('undo', `Undid: ${item.label}`, item.entry.ref ?? null, false);
-  const before = ledger.head.seq; commit('undo', { of: item.entry.seq });
-  if (ledger.head.seq > before) redoStack.push({ entry: ledger.tail.at(-1), label: item.label });
+  const entry = commit('undo', { of: item.entry.seq });
+  if (entry?.ch) redoStack.push({ entry, label: item.label });
   return { ok: true, label: item.label };
 }
 export function redo() {
@@ -268,8 +288,8 @@ export function redo() {
   if (!res.ok) return { ok: false, reason: 'conflict', label: item.label, conflicts: res.conflicts };
   redoStack.pop();
   logActivity('undo', `Redid: ${item.label}`, item.entry.ref ?? null, false);
-  const before = ledger.head.seq; commit('redo', { of: item.entry.of });
-  if (ledger.head.seq > before) undoStack.push({ entry: ledger.tail.at(-1), label: item.label });
+  const entry = commit('redo', { of: item.entry.of });
+  if (entry?.ch) undoStack.push({ entry, label: item.label });
   return { ok: true, label: item.label };
 }
 

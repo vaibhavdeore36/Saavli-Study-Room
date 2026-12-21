@@ -1,6 +1,6 @@
 // backup.js - backups (plain JSON or AES-GCM encrypted), restore with a preview, safety snapshots, demo data and erase.
 // The data only lives in this browser, so this screen is the insurance policy. V3 backups are accepted and converted.
-import { S, SCHEMA, meta, emptyState, replaceState, commit, saveNow, saveSnapshot, listSnapshots, restoreSnapshot, logActivity } from '../store.js';
+import { S, SCHEMA, meta, emptyState, replaceState, commit, saveNow, saveSnapshot, listSnapshots, restoreSnapshot, logActivity, ledger, matchSeal } from '../store.js';
 import { importAny } from '../migrate.js';
 import { html, todayStr, daysBetween, fmtDate, b64, clone, shareOrDownload, plural, sum, inr } from '../util.js';
 import { ic, register, actions, openSheet, sheetHead, refreshSheet, closeSheet, toast, confirmBox, promptBox } from '../ui.js';
@@ -25,7 +25,17 @@ export async function decryptBackup(f, pass) {
 
 const slug = (s) => String(s).trim().replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'Saavli';
 const ago = (d) => { if (!d) return 'never'; const n = daysBetween(d, todayStr()); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
-export function backupObject() { const o = clone(S); o.settings.lock = null; o.app = 'saavli-pwa'; o.exportedAt = new Date().toISOString(); return o; }
+/** The data plus a wrapper: who made it, when, and the ledger seal (where the history stood), so a restore can tell how it relates to this device. */
+export function backupObject() { const o = clone(S); o.settings.lock = null; o.app = 'saavli-pwa'; o.exportedAt = new Date().toISOString(); o.ledger = { seq: ledger.head.seq, hash: ledger.head.hash }; return o; }
+/** What the seal in a backup says about this device's history, in words (or null when the backup has no seal). */
+async function sealNote(l) {
+  if (!l || !(l.seq >= 1) || typeof l.hash !== 'string') return null;
+  const r = await matchSeal(l.seq, l.hash), n = r.head - l.seq;
+  if (r.state === 'match') return n === 0 ? { tone: 'ok', text: 'Same history as this device right now: nothing has changed since this backup was made.' } : { tone: 'ok', text: `Part of this device's own history, made at change #${l.seq}. The ${plural(n, 'change')} made since then ${n === 1 ? 'is' : 'are'} not in this backup and will be replaced.` };
+  if (r.state === 'differs') return { tone: 'warn', text: `Its history differs from this device's at change #${l.seq}: it was made on another device, or the data on one of them was altered.` };
+  if (r.state === 'ahead') return { tone: 'info', text: `Made later than this device's history (#${r.head}), so most likely on another device.` };
+  return { tone: 'info', text: 'Made earlier than the history this device keeps, so it cannot be matched to it.' };
+}
 
 async function makeBackup(pass) {
   const text = pass ? await encryptBackup(backupObject(), pass) : JSON.stringify(backupObject());
@@ -56,7 +66,7 @@ async function readBackup(file) {
       if (!pass) return;
       o = await decryptBackup(o, pass);
     }
-    pending = { st: importAny(o), v3: !(o.schema >= SCHEMA), name: file.name, at: o.exportedAt || '' };
+    pending = { st: importAny(o), v3: !(o.schema >= SCHEMA), name: file.name, at: o.exportedAt || '', seal: await sealNote(o.ledger) };
     openSheet(previewSheet, { push: true });
   } catch (e) { toast(String(e.message || e), { type: 'bad', ms: 5000 }); }
 }
@@ -71,10 +81,11 @@ function pickFile() {
 const live = (p) => p.filter((x) => !x.voided);
 function previewSheet() {
   if (!pending) return html`${sheetHead('Restore')}<p class="muted">Nothing selected.</p>`;
-  const { st, v3, name, at } = pending, act = st.students.filter((s) => s.status === 'ACTIVE').length, pays = st.students.flatMap((s) => live(s.payments));
+  const { st, v3, name, at, seal } = pending, act = st.students.filter((s) => s.status === 'ACTIVE').length, pays = st.students.flatMap((s) => live(s.payments));
   return html`${sheetHead('Restore this backup?', name)}
     <div class="grid grid-cols-2 gap-2">${statTile('Active students', act)}${statTile('Past students', st.students.length - act)}${statTile('Receipts', pays.length)}${statTile('Fees recorded', inr(sum(pays, (p) => p.amount)))}</div>
     <div class="mt-3 space-y-1 text-[13px] text-mute"><div>${st.settings.hallName} · ${plural(st.settings.totalSeats, 'seat')} · ${plural(Object.keys(st.calendarLogs).length, 'day')} of logs · ${plural(st.waitlist.length, 'waitlist entry', 'waitlist entries')}</div>${at ? html`<div>Backup made on ${fmtDate(at.slice(0, 10))}</div>` : ''}</div>
+    ${seal ? html`<div class="mt-3 rounded-xl border p-3 text-[13px] ${seal.tone === 'ok' ? 'border-ok-bd bg-ok-bg text-ok-fg' : seal.tone === 'warn' ? 'border-warn-bd bg-warn-bg text-warn-fg' : 'border-info-bd bg-info-bg text-info-fg'}">${ic(seal.tone === 'ok' ? 'shield-check' : 'fingerprint', 14)} <b>History seal.</b> ${seal.text}</div>` : ''}
     ${v3 ? html`<div class="mt-3 rounded-xl border border-info-bd bg-info-bg p-3 text-[13px] text-info-fg">${ic('info', 14)} This is an older Saavli V3 backup. It will be converted: students, fees, calendar logs and the waitlist carry over.</div>` : ''}
     <div class="mt-3 rounded-xl border border-warn-bd bg-warn-bg p-3 text-[13px] text-warn-fg">${ic('triangle-alert', 14)} This replaces everything on this device. A safety snapshot is saved first, so you can go back from Backup and data.</div>
     <div class="mt-4 flex gap-2"><button class="btn btn-s flex-1" data-act="sheetBack">Cancel</button><button class="btn btn-bad flex-1" data-act="restoreApply">Replace my data</button></div>`;

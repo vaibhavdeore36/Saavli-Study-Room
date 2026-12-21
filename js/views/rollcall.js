@@ -29,7 +29,7 @@ function rows(list, hour) {
   const l = log();
   return list.length ? list.map((s) => { const k = kind(s, hour), at = l[s.id]; return html`<div class="flex items-center gap-3 rounded-xl px-1.5 py-2 ${at ? 'bg-ok-bg/50' : ''}">${avatar(s.name, 36)}
     <div class="min-w-0 flex-1"><div class="pii truncate text-[13px] font-bold">${s.name}</div><div class="muted truncate">${s.slots.map((x) => `#${x.seat} ${rangeLabel(x.start, x.end)}`).join(' · ')}${k === 'now' ? ' · in session' : k === 'later' ? ' · later' : ''}</div></div>
-    <button class="btn ${at ? 'btn-ok' : 'btn-s'} btn-sm min-w-[84px]" data-act="rcMark" data-id="${s.id}" aria-pressed="${!!at}">${at ? html`${ic('check', 14)}${at}` : 'Present'}</button></div>`; }) : empty('users', 'No match');
+    <button class="btn ${at ? 'btn-ok' : 'btn-s'} btn-sm min-w-[84px]" data-act="rcMark" data-id="${s.id}" aria-pressed="${String(!!at)}">${at ? html`${ic('check', 14)}${at}` : 'Present'}</button></div>`; }) : empty('users', 'No match');
 }
 function radarTab() {
   const risky = churnList().filter((x) => x.a.risk !== 'NONE'), high = risky.filter((x) => x.a.risk === 'HIGH'), atRisk = high.reduce((a, x) => a + feeSummary(x.s).fee, 0);

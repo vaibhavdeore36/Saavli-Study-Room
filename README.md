@@ -51,6 +51,8 @@ Your data lives **in each browser**, under the web address it was opened at. A n
 
 **Spot trouble early.** The **ghost radar** flags students who paid for a seat but stopped coming, with a 14-day footfall bar. **Message Studio** writes reminders in English, Marathi or Hindi, to the student or the parent, one tap per person with a sent tracker.
 
+**History you can check.** Every change is written to a journal with the exact before and after, who made it and when. Settings, then **History and verification**, shows it in plain words (filter by money, students, hall or undo; open any entry for the detail). A button checks that the data still agrees with its history, and **undo and redo** work across many steps. Each receipt image and each backup carries a short **ledger seal** (`#4821 · 9f3a1c07`) that can be matched against the history later. See `docs/JOURNAL.md` for how it works and what it can and cannot prove.
+
 **Reports.** Revenue on a cash-received or fees-earned basis, expenses, net, active students over time, payment modes and CSV exports. A printable monthly report. **QR seat stickers** that open the seat when staff scan them.
 
 **Also:** command palette (`Ctrl/Cmd+K`), dark mode, privacy mode that blurs money and names, rate card by hours, team members with "acting as", cleaner and expense logs, Android back button closes sheets, works on phone and desktop.
@@ -67,14 +69,14 @@ Dates no longer shift by a day in India (UTC bug). The Due Day setting now does 
 
 ```
 npm install        # dev tools only: Tailwind, Chart.js, QR, icons, font
-npm test           # fee engine and V3 migration tests (Node 20+)
+npm test           # unit tests: fees, V3 migration, change journal, undo (Node 20+)
 npm run build      # recompiles the CSS and writes sw.js with a fresh version
 npm start          # serves the folder
 ```
 
 Run `npm run build` after changing anything under `js/`, `css/` or `index.html`, so every installed copy picks up the change. `npm run build:icons-png` and `npm run build:screenshots` need Playwright (`npm i -D playwright`).
 
-Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every change, audit-logged and undoable), `js/store.js` (IndexedDB, snapshots, tab sync), `js/views/*` (one file per screen). There is no framework or bundler.
+Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every change, audit-logged and undoable), `js/store.js` (IndexedDB, snapshots, tab sync, undo), `js/core/*` (change journal: hashing, patches, verification, plain-language explanations), `js/views/*` (one file per screen). There is no framework or bundler. `docs/JOURNAL.md` explains the journal.
 
 ## Honest limits
 
@@ -82,6 +84,8 @@ Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every chan
 - WhatsApp messages open WhatsApp with the text filled in. You tap send, the app cannot send on its own.
 - The UPI QR requests an exact amount, but the app cannot see whether the payment arrived. Confirm in your UPI app, then record it.
 - Browsers can clear storage of sites that are never installed. Install the app and keep backups.
+- The history check is **tamper-evident, not tamper-proof**. It finds a changed amount, a deleted payment or a rewritten entry made behind the app's back, but it cannot stop someone who can run code in the browser and rewrites the data and the history together. The seals on receipts and in backups are what such a rewrite cannot match.
+- "Who made this change" is only as reliable as the **acting as** selector; it is not a login. Attendance marks are not part of the history, and backups carry the seal, not the history itself.
 
 ## Testing
 

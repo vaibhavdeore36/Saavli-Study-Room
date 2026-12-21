@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { S, ledger, emptyState, replaceState, commit, undo, redo, canUndo, canRedo, undoHandle, undoLabel, redoLabel, DEFAULT_SETTINGS } from '../js/store.js';
 import * as ops from '../js/ops.js';
-import { GENESIS, view, verifyChain } from '../js/core/journal.js';
+import { GENESIS, view, verifyChain, verifyDeep } from '../js/core/journal.js';
 import { copy, eq, applyPatch } from '../js/core/diff.js';
 
 const D = '2026-12-19';
@@ -93,4 +93,22 @@ test('undo and redo are journaled with the audit trail, and the history still ve
   assert.equal(verifyChain(ledger.tail).ok, true);
   const t = copy(initial); for (const e of mine) if (e.ch) assert.equal(applyPatch(t, e.ch).ok, true);
   assert.ok(eq(t, view(S)), 'replaying every entry, undos included, gives the current state');
+});
+
+test('the first change of a new day is followed by a checkpoint, and it can still be undone and redone', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-19T04:30:00Z') });
+  const { a, b } = fresh();
+  pay(a); assert.equal(ledger.tail.at(-1).kind, 'change', 'the same day as the last checkpoint: no new one');
+  t.mock.timers.tick(24 * 3600 * 1000); // the app stayed open past midnight
+  const p = pay(b); const last = ledger.tail.at(-1), before = ledger.tail.at(-2);
+  assert.deepEqual([before.kind, before.op, last.kind], ['change', 'pay', 'checkpoint'], 'the change, then the checkpoint that vouches for the state after it');
+  assert.equal(canUndo(), true); assert.equal(undoLabel(), 'Payment');
+  assert.equal(undo().ok, true, 'undo works on the change, not on the checkpoint');
+  assert.equal(S.students.find((s) => s.id === b.id).payments.length, 0);
+  assert.equal(canRedo(), true); assert.equal(redo().ok, true);
+  assert.equal(S.students.find((s) => s.id === b.id).payments.length, 1); assert.equal(S.students.find((s) => s.id === b.id).payments[0].id, p.id);
+  const n = ledger.tail.filter((e) => e.kind === 'checkpoint').length;
+  pay(a, '2027-01'); assert.equal(ledger.tail.filter((e) => e.kind === 'checkpoint').length, n, 'only the first change of the day adds a checkpoint');
+  assert.equal(verifyChain(ledger.tail).ok, true);
+  assert.equal(verifyDeep(ledger.tail, S).ok, true, 'and the data still agrees with the history');
 });

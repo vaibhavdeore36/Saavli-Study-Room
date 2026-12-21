@@ -77,12 +77,12 @@ export function applyMoves(moves, reason = 'Hall repack') {
 }
 
 export function markLeft(sid, { date, reason }) {
-  const st = find(sid); const freed = st.slots.map((x) => ({ ...x }));
+  const st = find(sid), why = reason || 'Left library', freed = st.slots.map((x) => ({ ...x }));
   mutate(() => {
-    st.status = 'LEFT'; st.leftDate = date; st.leftReason = reason || 'Left library';
+    st.status = 'LEFT'; st.leftDate = date; st.leftReason = why;
     const last = st.spells[st.spells.length - 1]; const lym = date.slice(0, 7); last.to = lym < last.from ? last.from : lym;
     st.slots.forEach((sl) => seatLogAdd(sl.seat, st, 'Left library', st.leftReason, sl));
-  }, { undo: `${st.name} marked left`, log: { type: 'leave', text: `${st.name} left (${st.leftReason})`, ref: sid } });
+  }, { undo: `${st.name} marked left`, log: { type: 'leave', text: `${st.name} left (${why})`, ref: sid } });
   return freed;
 }
 export function rejoin(sid, { slots, joinYm, fee }) {
