@@ -1,20 +1,23 @@
 // Revenue tab (V3 style): tiles, sheets, ledger drill-down, basis/year switches, exports, numbers vs the engine.
-import { launch, URL_, check, summary, ORIGIN, SP, SITE } from './lib.mjs';
+import { launch, URL_, check, summary, ORIGIN, SP, SITE, thisYear } from './lib.mjs';
 const { b, ctx, pg, errs } = await launch({ w: 390, h: 1500 });
 await pg.goto(URL_, { waitUntil: 'networkidle' });
 await pg.evaluate(async () => { const { buildDemo } = await import('./js/demo.js'); const { replaceState } = await import('./js/store.js'); replaceState(buildDemo()); const { closeSheet } = await import('./js/ui.js'); closeSheet(); });
 await pg.evaluate(() => window.saavli.go('revenue')); await pg.waitForSelector('#chRev');
 const txt = (sel) => pg.locator(sel).innerText();
 const inr = (n) => (n < 0 ? '-' : '') + '₹' + Math.abs(Math.round(n)).toLocaleString('en-IN');
-const y = new Date().getFullYear();
+// The year under test is the one with the most payments: on a pretend date early in January the current year has hardly any.
+const y = await pg.evaluate(async () => { const E = await import('./js/engine.js'); const n = {}; for (const { p } of E.allPayments()) n[p.date.slice(0, 4)] = (n[p.date.slice(0, 4)] || 0) + 1; return Number(Object.entries(n).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0]); });
+if (y !== thisYear()) { await pg.selectOption('select[data-change=rvYear]', String(y)); await pg.waitForSelector('#chRev'); await pg.waitForTimeout(300); }
 const truth = await pg.evaluate(async (yr) => {
   const E = await import('./js/engine.js'); const P = await import('./js/parts.js');
   const pays = E.allPayments().filter(({ p }) => p.date.startsWith(String(yr))), exps = E.allExpenses().filter((e) => e.date.startsWith(String(yr)));
   const col = pays.reduce((a, { p }) => a + p.amount, 0), ex = exps.reduce((a, e) => a + e.amount, 0), d = P.duesTotal();
-  const dec = E.allPayments().filter(({ p }) => p.date.startsWith(`${yr}-12`)).reduce((a, { p }) => a + p.amount, 0);
+  const byMonth = {}; for (const { p } of pays) byMonth[p.date.slice(5, 7)] = (byMonth[p.date.slice(5, 7)] || 0) + p.amount; // the busiest month of that year
+  const [mm, dec] = Object.entries(byMonth).sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0];
   const earned = E.allPayments().reduce((a, { p }) => a + ((p.alloc && Object.entries(p.alloc).filter(([k]) => k.startsWith(String(yr))).reduce((x, [, v]) => x + v, 0)) || 0), 0);
   const upi = pays.filter(({ p }) => p.mode === 'UPI').reduce((a, { p }) => a + p.amount, 0);
-  return { col, ex, n: pays.length, nExp: exps.length, owed: d.amt, owedN: d.n, dec, earned, upi };
+  return { col, ex, n: pays.length, nExp: exps.length, owed: d.amt, owedN: d.n, dec, mm, earned, upi };
 }, y);
 
 // 1 heading + tiles agree with the engine
@@ -28,10 +31,11 @@ check('UPI chip matches', main.includes(`UPI: ${inr(truth.upi)}`));
 check('margin and collection chips present', /Net margin: -?\d+%/.test(main) && /Collection rate: \d+%/.test(main));
 check('three charts drawn', await pg.locator('canvas').count() === 3);
 
-// 2 ledger: 12 rows + total, december collected matches
+// 2 ledger: 12 rows + total, the busiest month's collection matches
+const monthName = new Date(y, Number(truth.mm) - 1, 1).toLocaleString('en-US', { month: 'long' });
 check('ledger has 12 month links', await pg.locator('[data-act=rvMonth]').count() === 12);
-const decRow = await pg.locator('tr:has([data-act=rvMonth][data-ym$="-12"])').innerText();
-check(`December row shows ${truth.dec.toLocaleString('en-IN')}`, decRow.includes(truth.dec.toLocaleString('en-IN')), decRow.replace(/\s+/g, ' '));
+const decRow = await pg.locator(`tr:has([data-act=rvMonth][data-ym$="-${truth.mm}"])`).innerText();
+check(`${monthName} row shows ${truth.dec.toLocaleString('en-IN')}`, decRow.includes(truth.dec.toLocaleString('en-IN')), decRow.replace(/\s+/g, ' '));
 const foot = await txt('tfoot');
 check('total row equals the tiles', foot.includes(truth.col.toLocaleString('en-IN')) && foot.includes(truth.ex.toLocaleString('en-IN')), foot.replace(/\s+/g, ' '));
 
@@ -65,9 +69,9 @@ check('Category sort groups by service', svc.length > 3 && svc.every((v, i) => i
 await pg.click('#sheetRoot [data-act=closeSheet]'); await pg.waitForSelector('#sheetRoot .sheet', { state: 'detached' });
 
 // 5 month drill-down
-await pg.click('[data-act=rvMonth][data-ym$="-12"]'); await pg.waitForSelector('#sheetRoot .sheet');
+await pg.click(`[data-act=rvMonth][data-ym$="-${truth.mm}"]`); await pg.waitForSelector('#sheetRoot .sheet');
 const ms = await txt('#sheetRoot .sheet');
-check('month sheet titled December', ms.includes(`December ${y}`) && ms.toLowerCase().includes('collection rate'));
+check(`month sheet titled ${monthName}`, ms.includes(`${monthName} ${y}`) && ms.toLowerCase().includes('collection rate'));
 check(`month sheet collected ${truth.dec.toLocaleString('en-IN')}`, ms.includes(truth.dec.toLocaleString('en-IN')));
 await pg.click('#sheetRoot [data-act=closeSheet]'); await pg.waitForSelector('#sheetRoot .sheet', { state: 'detached' });
 
@@ -76,8 +80,9 @@ await pg.click('[data-act=rvBasis][data-b=earned]'); await pg.waitForTimeout(300
 const m2 = await txt('#main');
 check('earned basis relabels the tile and uses allocations', m2.includes('FEES EARNED') && m2.includes(inr(truth.earned)), m2.slice(0, 300).replace(/\s+/g, ' '));
 await pg.click('[data-act=rvBasis][data-b=cash]'); await pg.waitForTimeout(300);
-await pg.selectOption('select[data-change=rvYear]', String(y - 1)); await pg.waitForTimeout(300);
-check('previous year renders without errors', (await txt('#main')).includes('Revenue, Collections'));
+const other = await pg.$$eval('select[data-change=rvYear] option', (os, yy) => os.map((o) => o.value).find((v) => v !== String(yy)), y);
+await pg.selectOption('select[data-change=rvYear]', other); await pg.waitForTimeout(300);
+check('another year renders without errors', (await txt('#main')).includes('Revenue, Collections'));
 await pg.selectOption('select[data-change=rvYear]', String(y)); await pg.waitForTimeout(300);
 
 // 7 export sheet + CSV

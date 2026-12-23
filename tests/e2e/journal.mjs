@@ -1,6 +1,6 @@
 // The change journal in a real browser: written together with the data, one chain across reloads and tabs, tamper
 // detection on the stored entries, and still working (in memory) when the browser refuses to store anything.
-import { launch, URL_, check, summary, step } from './lib.mjs';
+import { launch, fakeClock, URL_, check, summary, step } from './lib.mjs';
 const { b, ctx, pg, errs } = await launch({ w: 390, h: 844 });
 await pg.goto(URL_, { waitUntil: 'networkidle' });
 await pg.click('[data-act=loadDemo]'); await pg.waitForTimeout(800);
@@ -91,7 +91,7 @@ check('the in-memory head matches storage after the relink', j.head.seq === mine
 await pg2.close();
 
 // storage refused (private mode, quota): the app keeps working and the journal keeps a chain in memory
-const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
+const ctx2 = await fakeClock(await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-IN', timezoneId: 'Asia/Kolkata' }));
 const pg3 = await ctx2.newPage(); const errs3 = []; pg3.on('pageerror', (e) => errs3.push(e.message));
 await pg3.addInitScript(() => { window.print = () => {}; Object.defineProperty(window, 'indexedDB', { get() { throw new Error('storage blocked for this test'); }, configurable: true }); });
 await pg3.goto(URL_, { waitUntil: 'networkidle' });

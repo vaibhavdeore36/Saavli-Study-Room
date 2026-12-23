@@ -1,7 +1,7 @@
 // settings.js - the Settings hub and the money/hall screens (hall, UPI and messages, rate card).
 // Team, appearance, security and about live in prefs.js. Each screen is a pushed sheet with a back arrow.
 import { S, ledger } from '../store.js';
-import { html, raw, esc, hourLabel, rangeLabel, daysBetween, todayStr, inr } from '../util.js';
+import { html, raw, esc, hourLabel, rangeLabel, daysBetween, todayStr, inr, ord } from '../util.js';
 import { MODES, LANGS } from '../store.js';
 import { activeStudents } from '../engine.js';
 import { saveSettings } from '../ops.js';
@@ -9,7 +9,6 @@ import { ic, register, actions, forms, inputs, openSheet, sheetHead, refreshShee
 import { qrSvg } from './receipt.js';
 import { BUILD } from '../version.js';
 
-const ord = (n) => { const v = n % 100, s = ['th', 'st', 'nd', 'rd']; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 const row = (icon, title, sub, act) => html`<button class="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-card2" data-act="${act}"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-acc-bg text-acc-fg">${ic(icon, 18)}</span><span class="min-w-0 flex-1"><span class="block text-sm font-bold">${title}</span><span class="block truncate text-[12px] text-mute">${sub}</span></span>${ic('chevron-right', 16, 'text-faint')}</button>`;
 const hoursOpts = (a, b, sel) => options(Array.from({ length: b - a + 1 }, (_, i) => [a + i, hourLabel(a + i)]), sel);
 

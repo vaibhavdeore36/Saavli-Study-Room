@@ -1,6 +1,6 @@
 // fees.js - the Fees tab in the V3 style: a colour-coded Map Grid of the hall or a student-by-student List View, a due-day rule,
 // a year + month slider, status chips, WhatsApp receipts and dues, a one-tap arrears queue, CSV export and a copyable summary.
-import { html, inr, curYm, ymAdd, ymLabel, ymRunsLabel, fmtDay, fmtDate, plural, lsGet, lsSet, sum, toCSV, downloadText } from '../util.js';
+import { html, inr, curYm, ymAdd, ymLabel, ymRunsLabel, fmtDay, fmtDate, plural, ord, lsGet, lsSet, sum, toCSV, downloadText } from '../util.js';
 import { S } from '../store.js';
 import { activeStudents, feeSummary, allPayments, inSpell, monthState, spellMonths, yearOptions, cfg } from '../engine.js';
 import { saveSettings } from '../ops.js';
@@ -16,7 +16,6 @@ const RANK = { ARREARS: 4, DUE: 3, ADVANCE: 2, PAID: 1, UPCOMING: 0 };
 const GT = { ARREARS: ['border-bad-bd bg-bad-bg', 'text-bad-fg', 'bg-rose-500', 'Arrears'], DUE: ['border-warn-bd bg-warn-bg', 'text-warn-fg', 'bg-orange-500', 'Due'], ADVANCE: ['border-info-bd bg-info-bg', 'text-info-fg', 'bg-indigo-500', 'Advance'],
   PAID: ['border-ok-bd bg-ok-bg', 'text-ok-fg', 'bg-emerald-500', 'Paid'], UPCOMING: ['border-line bg-card2', 'text-mute', 'bg-slate-300', 'Upcoming'], EMPTY: ['border-line bg-card2', 'text-faint', 'bg-slate-300', 'Empty'] };
 const pad = (n) => String(n).padStart(2, '0');
-const ord = (n) => { const v = n % 100, s = ['th', 'st', 'nd', 'rd']; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 const label = () => (month === 'all' ? `All Months ${year}` : `${MN[month - 1]} ${year}`);
 const stamp = () => (month === 'all' ? String(year) : `${year}-${pad(month)}`);
 
@@ -84,7 +83,8 @@ function render() {
   return html`<section class="sec"><h2 class="sec-t">Fees, Paid Record &amp; WhatsApp Receipts (₹)</h2><p class="sec-s">Multi-month filter, slide months left/right, due-day rule &amp; real-time WhatsApp.</p>
     <div class="mt-3 flex flex-wrap items-center gap-2"><div class="seg" role="tablist" aria-label="View">${[['grid', 'Map Grid'], ['list', 'List View']].map(([k, l]) => html`<button class="${view === k ? 'on' : ''}" role="tab" aria-selected="${String(view === k)}" data-act="feeView" data-v="${k}">${l}</button>`)}</div>
       <button class="btn btn-p btn-sm" data-act="collectFee">${ic('indian-rupee', 14)}Collect</button><button class="btn btn-d btn-sm" data-act="feeExport" aria-label="Export CSV">${ic('download', 14)}<span><span class="max-sm:hidden">Export </span>CSV</span></button>
-      <button class="btn btn-wa btn-sm ${pend ? '' : 'opacity-50'}" data-act="msgStudio" data-tpl="arrears" data-ids="@arrears" ${pend ? '' : 'disabled'}>${ic('zap', 14)}Arrears Queue</button><button class="btn btn-acc btn-sm" data-act="feeCopy" aria-label="Copy summary">${ic('copy', 14)}<span>Copy<span class="max-sm:hidden"> Summary</span></span></button></div>
+      <button class="btn btn-wa btn-sm ${pend ? '' : 'opacity-50'}" data-act="msgStudio" data-tpl="arrears" data-ids="@arrears" ${pend ? '' : 'disabled'}>${ic('zap', 14)}Arrears Queue</button><button class="btn btn-acc btn-sm" data-act="feeCopy" aria-label="Copy summary">${ic('copy', 14)}<span>Copy<span class="max-sm:hidden"> Summary</span></span></button>
+      <button class="btn btn-s btn-sm" data-act="openOutlook">${ic('trending-up', 14)}Outlook</button></div>
     <div class="relative mt-3">${ic('search', 15, 'pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint')}<input class="field !pl-10" type="search" placeholder="Search name, mobile, seat #…" value="${q}" data-input="feeSearch" aria-label="Search fees"></div>
     <div class="panel mt-3"><div class="flex flex-wrap items-center gap-x-3 gap-y-2"><label class="flex items-center gap-2 text-[13px] font-bold">Due Day:<select class="min-h-[36px] rounded-xl border border-acc-bd bg-acc-bg px-2.5 pr-7 text-[13px] font-bold text-acc-fg outline-none" data-change="feeDue">${options(Array.from({ length: 28 }, (_, i) => [i + 1, ord(i + 1)]), S.settings.feeDueDay)}</select></label>
         <label class="flex items-center gap-2 text-[13px] font-bold">Year:<select class="field field-sm !w-auto" data-change="feeYear">${options(years.map((y) => [y, y]), year)}</select></label>

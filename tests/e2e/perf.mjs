@@ -16,6 +16,7 @@ const run = async (total) => pg.evaluate(async (N) => {
   await time('load state', () => replaceState(st));
   await time('fee summaries (cold)', () => { E.activeStudents().forEach((s) => E.feeSummary(s)); });
   for (const tab of ['today', 'seats', 'students', 'fees', 'revenue', 'calendar']) await time(tab, () => window.saavli.go(tab));
+  for (const [k, tab] of [['money outlook: overdue', 'overdue'], ['money outlook: collection', 'collection'], ['money outlook: next month', 'next']]) await time(k, () => actions.openOutlook({ tab }));
   await time('fees list view', () => actions.feeView({ v: 'list' })); await time('seats timeline', () => { window.saavli.go('seats'); actions.seatMode({ m: 'timeline' }); });
   await time('palette search', () => { actions.palette(); const i = document.querySelector('#sheetRoot input, #dialogRoot input'); if (i) { i.value = 'a'; i.dispatchEvent(new Event('input', { bubbles: true })); } });
   const json = JSON.stringify(S); const t0 = performance.now(); JSON.stringify(S); t['serialize ms'] = Math.round(performance.now() - t0);

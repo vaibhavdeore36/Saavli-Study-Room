@@ -68,6 +68,7 @@ export const sum = (arr, f = (x) => x) => arr.reduce((a, x) => a + (Number(f(x))
 export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 export const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
+export const ord = (n) => { const v = n % 100, t = ['th', 'st', 'nd', 'rd']; return n + (t[(v - 20) % 10] || t[v] || t[0]); }; // 1st, 2nd, 3rd, 4th, 21st
 
 /* ---------- Hours (decimal hours, half-hour steps) ---------- */
 export function hourLabel(h) {

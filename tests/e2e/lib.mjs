@@ -13,9 +13,17 @@ export const SITE = process.env.SAAVLI_SITE || process.cwd();
 export const SP = process.env.E2E_OUT || path.join(tmpdir(), 'saavli-e2e');
 mkdirSync(SP, { recursive: true });
 
+/**
+ * E2E_NOW=2027-01-03T10:00:00+05:30 runs the flow as if it were that moment (the browser's clock starts there and keeps running).
+ * The demo hall is built relative to today, so this is how to check that nothing depends on the day of the month or the year.
+ */
+export const NOW = process.env.E2E_NOW ? new Date(process.env.E2E_NOW) : null;
+export const thisYear = () => (NOW || new Date()).getFullYear();
+export const fakeClock = async (ctx) => { if (NOW) await ctx.clock.install({ time: NOW }); return ctx; };
+
 export async function launch({ w = 390, h = 844, opts = {} } = {}) {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, locale: 'en-IN', timezoneId: 'Asia/Kolkata', acceptDownloads: true, ...opts });
+  const ctx = await fakeClock(await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, locale: 'en-IN', timezoneId: 'Asia/Kolkata', acceptDownloads: true, ...opts }));
   const pg = await ctx.newPage(); const errs = [];
   pg.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errs.push(`[${m.type()}] ${m.text()}`); });
   pg.on('pageerror', (e) => errs.push('[pageerror] ' + e.message));

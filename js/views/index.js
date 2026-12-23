@@ -11,6 +11,7 @@ import './receipt.js';
 import './print.js';
 import './backup.js';
 import './history.js';
+import './outlook.js';
 import './prefs.js';
 import { openSettings } from './settings.js';
 import { openOnboarding } from './onboard.js';

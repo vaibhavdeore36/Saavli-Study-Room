@@ -49,6 +49,8 @@ Your data lives **in each browser**, under the web address it was opened at. A n
 
 **Money you can trust.** Fees are allocated oldest month first, part payments are tracked per month, advances are counted, and a month only becomes an arrear after your due day. Receipts are numbered, can be voided but never deleted, and share as an image. Collecting shows a **UPI QR with the exact amount**. The daily **cash close** compares the cash that should be in the drawer with what you count.
 
+**See the money coming.** **Money outlook** (Fees tab, Today, or search) shows how old the overdue money is (1 to 30, 31 to 60, 61 to 90 and over 90 days), who owes it, with one tap to collect or remind, and a CSV or a copyable summary. It shows how well fees are collected (paid on time, paid late, still unpaid, month by month; who usually pays late) and what next month should bring: a cautious and a likely figure, worked out from how each student has actually paid and how much overdue money usually comes back within a month. Today flags money that is more than 60 days overdue. The overdue total always equals the arrears on the Fees tab; a test checks it to the rupee.
+
 **Spot trouble early.** The **ghost radar** flags students who paid for a seat but stopped coming, with a 14-day footfall bar. **Message Studio** writes reminders in English, Marathi or Hindi, to the student or the parent, one tap per person with a sent tracker.
 
 **History you can check.** Every change is written to a journal with the exact before and after, who made it and when. Settings, then **History and verification**, shows it in plain words (filter by money, students, hall or undo; open any entry for the detail). A button checks that the data still agrees with its history, and **undo and redo** work across many steps. Each receipt image and each backup carries a short **ledger seal** (`#4821 · 9f3a1c07`) that can be matched against the history later. See `docs/JOURNAL.md` for how it works and what it can and cannot prove.
@@ -85,6 +87,7 @@ Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every chan
 - The UPI QR requests an exact amount, but the app cannot see whether the payment arrived. Confirm in your UPI app, then record it.
 - Browsers can clear storage of sites that are never installed. Install the app and keep backups.
 - Data written by a newer version of the app is never opened by an older one: backups are refused with a message, and a window that is out of date stops and offers a copy of the data instead of writing over it.
+- The next-month figure is an **estimate**, not a promise: it learns from the last 6 months of payments, says how much history it rests on, and gives no number until a month has finished. It cannot know about students who have not joined yet or who are about to leave.
 - The history check is **tamper-evident, not tamper-proof**. It finds a changed amount, a deleted payment or a rewritten entry made behind the app's back, but it cannot stop someone who can run code in the browser and rewrites the data and the history together. The seals on receipts and in backups are what such a rewrite cannot match.
 - "Who made this change" is only as reliable as the **acting as** selector; it is not a login. Attendance marks are not part of the history, and backups carry the seal, not the history itself.
 

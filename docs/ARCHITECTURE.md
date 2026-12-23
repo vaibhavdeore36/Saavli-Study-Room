@@ -20,12 +20,12 @@ A change travels one way: a view calls an op, the op changes `S` inside `mutate(
 
 1. **Logic first.** Put the calculation in `js/lib/<feature>.js` as pure functions of the state, and test it in `tests/<feature>.test.mjs`. Anything that touches money also gets a step in the golden-master scenario (`tests/scenario.mjs`).
 2. **A screen.** Add `js/views/<feature>.js`. Register its actions, build its sheet with `openSheet`, and import it from `views/index.js`. Reuse the helpers in `ui.js` and `parts.js` and the classes in `src/tailwind.css`.
-3. **Plug in, don't edit other screens.** Ask the registry to show your feature where people look:
+3. **Plug in, don't edit other screens.** Ask the registry to show your feature where people look (the Money outlook, `js/views/outlook.js`, does exactly this at the bottom of the file):
 
    ```js
    import { registry } from '../core/registry.js';
-   registry.register('attention', { id: 'aging', order: 30, provide: () => oldDues().length ? [{ tone: 'warn', icon: 'clock', title: '...', text: '...', act: 'openAging', btn: 'Review' }] : [] });
-   registry.register('commands', { id: 'aging', provide: () => [{ label: 'Arrears aging', icon: 'clock', words: 'overdue old dues', run: () => actions.openAging() }] });
+   registry.register('attention', { id: 'money.aging', order: 20, provide: () => oldDues().length ? [{ tone: 'warn', icon: 'hourglass', title: '...', text: '...', act: 'openOutlook', tab: 'overdue', btn: 'Review' }] : [] });
+   registry.register('commands', { id: 'money.commands', provide: () => [{ label: 'Overdue money by age', icon: 'hourglass', words: 'aging arrears overdue', run: () => actions.openOutlook({ tab: 'overdue' }) }] });
    ```
 
    | Point | Shown in | An item is |
@@ -36,6 +36,18 @@ A change travels one way: a view calls an op, the op changes `S` inside `mutate(
    A contribution that throws, or returns a malformed item, is skipped and noted in `registry.faults`; it cannot blank Today or the search. `order` sets the position, `enabled` is a kill switch. A new point is one entry in `POINTS` in `core/registry.js` plus the screen that asks for it with `registry.collect(point, ctx)`.
 4. **Data.** A new optional field needs nothing but a default in `emptyState()` or `DEFAULT_SETTINGS()`: `normalize()` fills it for older data. A change to what existing records look like needs a **migration step** (below).
 5. **Tests in the browser.** Add a flow to `tests/e2e/` (see `lib.mjs`), keep the console clean, and run the whole suite with `npm run test:all` before pushing. `npm run build` regenerates the service worker list and the version.
+
+## A worked example: the Money outlook
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Logic | `js/lib/receivables.js` | `aging` (overdue money by age, per student), `narrow` (one or more age groups), `collection` (paid on time, late or not at all, per month), `usuallyLate`, `recovery` (how much overdue money comes back within 30 days) and `forecast` (next month, from each student's own habit pulled towards the hall's average). Pure functions of the state: pass `today` and the result can be reproduced. |
+| Tests | `tests/receivables.test.mjs` | Exact numbers on a small hall made by hand, the same checks on the demo hall, and boundary days (due today, last day of the month, 30 days ahead). |
+| Screen | `js/views/outlook.js` | A sheet with three tabs. Sums are worked out once per change of data and day, however often the screen or Today asks. |
+| Plug-ins | bottom of `outlook.js` | An `attention` item on Today (money over 60 days overdue) and three `commands` for search. |
+| Browser flow | `tests/e2e/outlook.mjs` | Compares every number on screen with the calculation and with the fee engine's own arrears. |
+
+The calculation reads the fee engine's rules (`feeFor`, `spellMonths`, `paidMap`, the due day), never its own copy, so the overdue total equals the arrears on the Fees tab. A test enforces it for a hand-made hall and for the demo hall.
 
 ## Data formats and upgrades
 
@@ -56,4 +68,5 @@ The stored data carries a format number, `schema` (`SCHEMA` in `store.js`, curre
 - Money moves only through ops in `ops.js`, so it is always audit-logged, journaled and undoable.
 - Receipts are numbered once and never reused, even after an undo. Voided receipts stay.
 - Features add their own records and fields; they never rewrite another feature's.
+- A new view of existing money (aging, forecasts, reports) is computed from the engine's rules and must agree with the Fees tab to the rupee; it stores nothing of its own.
 - If a change alters a single rupee in the golden scenario, the test fails and the difference must be reviewed before it is accepted.

@@ -1,5 +1,5 @@
 // Fees tab (V3 style): grid + list, filters, period controls, export, copy, queue, deep link from Today.
-import { launch, URL_, check, summary, ORIGIN, SP, SITE } from './lib.mjs';
+import { launch, URL_, check, summary, ORIGIN, SP, SITE, thisYear } from './lib.mjs';
 const { b, ctx, pg, errs } = await launch({ w: 390, h: 1500 });
 await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN });
 await pg.goto(URL_, { waitUntil: 'networkidle' });
@@ -56,7 +56,7 @@ await pg.fill('input[data-input=feeSearch]', ''); await pg.waitForTimeout(200);
 
 // 6 period controls
 await pg.click('[data-act=feeMonth][data-m="12"]'); await pg.waitForTimeout(150);
-const y = new Date().getFullYear();
+const y = thisYear();
 check('month chip changes the period', (await txt('#feeBody')).includes(`Collected (Dec ${y})`));
 check('month chip selected', await pg.locator('[data-act=feeMonth][data-m="12"].on').count() === 1);
 await pg.click('[data-act=feeMonth][data-m=all]'); await pg.waitForTimeout(150);
