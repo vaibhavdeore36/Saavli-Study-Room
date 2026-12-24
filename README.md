@@ -51,6 +51,8 @@ Your data lives **in each browser**, under the web address it was opened at. A n
 
 **See the money coming.** **Money outlook** (Fees tab, Today, or search) shows how old the overdue money is (1 to 30, 31 to 60, 61 to 90 and over 90 days), who owes it, with one tap to collect or remind, and a CSV or a copyable summary. It shows how well fees are collected (paid on time, paid late, still unpaid, month by month; who usually pays late) and what next month should bring: a cautious and a likely figure, worked out from how each student has actually paid and how much overdue money usually comes back within a month. Today flags money that is more than 60 days overdue. The overdue total always equals the arrears on the Fees tab; a test checks it to the rupee.
 
+**Match a bank statement.** **Match a statement** (Fees tab, or search) reads a bank or UPI statement (a CSV, pasted rows, or the credit alerts your bank sends) and finds who paid, so you do not type each payment. The money is sorted into four piles: **Ready** (the payer is clear and the amount is exactly what the student owes: record them together), **To check** (one payment at a time, with the likely students and why), **In books** (it matches a receipt you already recorded: link it, nothing is recorded twice) and **Settled**. A match is only a proposal: nothing is saved until you approve it, one Undo takes back a whole batch, and a bank reference can sit on one receipt only, so the same transfer can never pay twice. The statement is read on the device and never stored; only the reference and the payer's name go on the receipt. Excel and PDF files are not read (save as CSV or paste the rows). See `docs/STATEMENTS.md`.
+
 **Spot trouble early.** The **ghost radar** flags students who paid for a seat but stopped coming, with a 14-day footfall bar. **Message Studio** writes reminders in English, Marathi or Hindi, to the student or the parent, one tap per person with a sent tracker.
 
 **History you can check.** Every change is written to a journal with the exact before and after, who made it and when. Settings, then **History and verification**, shows it in plain words (filter by money, students, hall or undo; open any entry for the detail). A button checks that the data still agrees with its history, and **undo and redo** work across many steps. Each receipt image and each backup carries a short **ledger seal** (`#4821 · 9f3a1c07`) that can be matched against the history later. See `docs/JOURNAL.md` for how it works and what it can and cannot prove.
@@ -71,14 +73,14 @@ Dates no longer shift by a day in India (UTC bug). The Due Day setting now does 
 
 ```
 npm install        # dev tools only: Tailwind, Chart.js, QR, icons, font
-npm test           # unit tests: fees, V3 migration, change journal, undo, upgrades (Node 20+)
+npm test           # unit tests: fees, V3 migration, change journal, undo, upgrades, money outlook, bank statements (Node 20+)
 npm run build      # recompiles the CSS and writes sw.js with a fresh version
 npm start          # serves the folder
 ```
 
 Run `npm run build` after changing anything under `js/`, `css/` or `index.html`, so every installed copy picks up the change. `npm run build:icons-png` and `npm run build:screenshots` need Playwright (`npm i -D playwright`).
 
-Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every change, audit-logged and undoable), `js/store.js` (IndexedDB, snapshots, tab sync, undo), `js/core/*` (change journal: hashing, patches, verification, plain-language explanations; the plug-in registry; versioned data upgrades), `js/views/*` (one file per screen). There is no framework or bundler. `docs/ARCHITECTURE.md` explains how to add a feature and how data formats are upgraded; `docs/JOURNAL.md` explains the journal.
+Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every change, audit-logged and undoable), `js/store.js` (IndexedDB, snapshots, tab sync, undo), `js/core/*` (change journal: hashing, patches, verification, plain-language explanations; the plug-in registry; versioned data upgrades), `js/lib/*` (pure calculations: money outlook, reading and matching bank statements), `js/views/*` (one file per screen). There is no framework or bundler. `docs/ARCHITECTURE.md` explains how to add a feature and how data formats are upgraded; `docs/JOURNAL.md` explains the journal; `docs/STATEMENTS.md` explains statement matching.
 
 ## Honest limits
 

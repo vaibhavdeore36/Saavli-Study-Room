@@ -45,6 +45,7 @@ html.dark {
   :focus-visible { outline: 2px solid rgb(var(--acc)); outline-offset: 2px; border-radius: 8px; }
   button, [role=button] { touch-action: manipulation; cursor: pointer; }
   .sheet:focus-visible, #main:focus-visible { outline: none; }
+  .filebtn:has(:focus-visible) { outline: 2px solid rgb(var(--acc)); outline-offset: 2px; }
   input, select, textarea, button { font: inherit; color: inherit; }
   table { border-collapse: collapse; }
 }

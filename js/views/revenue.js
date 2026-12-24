@@ -2,7 +2,7 @@
 // payment and expense sheets, a green/red monthly chart and a month-by-month ledger with a drill-down per month.
 // Cash view counts money on the day it arrived; earned view counts each rupee in the month it pays for (V3 put a
 // multi-month payment into its first month, here every rupee lands where it belongs).
-import { html, raw, inr, rupee, curYm, sum, pct, plural, fmtDate, ymLabelFull, ymRunsLabel, toCSV, downloadText, todayStr } from '../util.js';
+import { html, raw, inr, rupee, curYm, sum, pct, plural, fmtDate, ymLabelFull, ymRunsLabel, toCSV, downloadText, todayStr, isUtr } from '../util.js';
 import { S } from '../store.js';
 import { allPayments, allExpenses, inSpell, yearOptions, monthlyRunRate, feeSummary, monthDueCollected } from '../engine.js';
 import { ic, register, inputs, rerender, openSheet, sheetHead, empty, options } from '../ui.js';
@@ -88,13 +88,13 @@ const expRow = (e) => html`<div class="flex items-center gap-3 px-3.5 py-2.5"><d
 
 function payBody() {
   const t = pv.q.toLowerCase(), all = yearPays(), counts = (m) => all.filter(({ p }) => m === 'all' || p.mode === m).length;
-  const list = all.filter(({ s, p }) => (pv.mode === 'all' || p.mode === pv.mode) && (!t || `${s.name} ${p.receiptNo || ''} ${s.phone || ''}`.toLowerCase().includes(t))).sort((a, b) => b.p.date.localeCompare(a.p.date) || String(b.p.receiptNo || '').localeCompare(String(a.p.receiptNo || '')));
+  const list = all.filter(({ s, p }) => (pv.mode === 'all' || p.mode === pv.mode) && (!t || `${s.name} ${p.receiptNo || ''} ${s.phone || ''} ${p.ref || ''} ${p.payer || ''}`.toLowerCase().includes(t))).sort((a, b) => b.p.date.localeCompare(a.p.date) || String(b.p.receiptNo || '').localeCompare(String(a.p.receiptNo || '')));
   return html`<div class="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto">${['all', ...MODES].filter((m) => m === 'all' || counts(m)).map((m) => html`<button class="fchip ${pv.mode === m ? 'on' : ''}" data-act="rvPayMode" data-m="${m}">${m === 'all' ? 'All' : m} (${counts(m)})</button>`)}</div>
     <div class="muted mb-2 px-1">${plural(list.length, 'payment')} · ${rupee(sum(list, ({ p }) => p.amount))}</div>
     ${list.length ? html`<div class="card divide-y divide-line overflow-hidden">${list.slice(0, pv.limit).map(payRow)}</div>${list.length > pv.limit ? html`<button class="btn btn-s btn-block mt-3" data-act="rvPayMore">Show ${Math.min(40, list.length - pv.limit)} more (${list.length - pv.limit} hidden)</button>` : ''}` : empty('receipt', 'No payments found', 'Try another mode or search.')}`;
 }
 const paySheet = () => html`${sheetHead(`Fees collected ${rv.year}`, 'Every payment received this year, newest first')}
-  <div class="relative mb-3">${ic('search', 15, 'pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint')}<input class="field !pl-10" type="search" placeholder="Search name, mobile or receipt…" value="${pv.q}" data-input="rvPaySearch" aria-label="Search payments"></div><div id="rvPayBody">${payBody()}</div>`;
+  <div class="relative mb-3">${ic('search', 15, 'pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint')}<input class="field !pl-10" type="search" placeholder="Search name, mobile, receipt or UTR…" value="${pv.q}" data-input="rvPaySearch" aria-label="Search payments"></div><div id="rvPayBody">${payBody()}</div>`;
 
 function expBody() {
   const list = yearExps(), total = sum(list, (e) => e.amount), by = {};
@@ -130,7 +130,7 @@ const exportSheet = () => {
 
 /* ---------- exports + actions ---------- */
 const csv = {
-  payments: () => ['Receipt,Date,Student,Mobile,Months,Amount,Mode,Received by,Status,Note'.split(','), ...allPayments(true).sort((a, b) => a.p.date.localeCompare(b.p.date)).map(({ s, p }) => [p.receiptNo, p.date, s.name, s.phone, p.months.join(' '), p.amount, p.mode, p.by || '', p.voided ? `VOID: ${p.voidReason || ''}` : 'OK', p.note || ''])],
+  payments: () => ['Receipt,Date,Student,Mobile,Months,Amount,Mode,Received by,Status,Note,Bank reference'.split(','), ...allPayments(true).sort((a, b) => a.p.date.localeCompare(b.p.date)).map(({ s, p }) => [p.receiptNo, p.date, s.name, s.phone, p.months.join(' '), p.amount, p.mode, p.by || '', p.voided ? `VOID: ${p.voidReason || ''}` : 'OK', p.note || '', isUtr(p.ref) ? p.ref : ''])],
   students: () => ['Name,Mobile,Parent,Parent mobile,Exam,Status,Seats,Monthly fee,Fee status,Pending amount,Joined,Left'.split(','), ...S.students.map((s) => { const f = feeSummary(s); return [s.name, s.phone, s.parentName, s.parentPhone, s.exam, s.status, s.slots.map((x) => `#${x.seat} ${x.start}-${x.end}`).join(' | '), f.fee, f.status, f.arrearsAmt, s.createdAt, s.leftDate]; })],
   monthly: () => [['Month', 'Cash received', 'Fees earned', 'Expenses', 'Net (selected basis)', 'Margin %', 'Collection rate %', 'Joined', 'Left', 'Active'], ...series().map((r) => [r.ym, r.cash, r.earned, r.exp, r.net, r.rev ? Math.round((r.net / r.rev) * 100) : '', r.rate === null ? '' : r.rate, r.joins, r.exits, r.active])],
 };

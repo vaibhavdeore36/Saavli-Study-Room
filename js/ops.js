@@ -1,7 +1,7 @@
 // ops.js - every write to the data goes through here (validated, audit-logged, undoable where it matters).
 import { S, mutate, dayLog } from './store.js';
-import { allocate, feeFor, cashFlow } from './engine.js';
-import { uid, todayStr, curYm, rangeLabel, ymRunsLabel, inr, toMin, nowClock, phone10 } from './util.js';
+import { allocate, feeFor, cashFlow, receiptByRef, usedRefs } from './engine.js';
+import { uid, todayStr, curYm, rangeLabel, ymRunsLabel, inr, toMin, nowClock, phone10, plural } from './util.js';
 
 const slotText = (sl) => `#${sl.seat} ${rangeLabel(sl.start, sl.end)}`;
 const find = (sid) => S.students.find((x) => x.id === sid);
@@ -28,6 +28,10 @@ function pushPayment(st, p) {
     id: uid('pay'), date: p.date || todayStr(), amount: Math.max(0, Math.round(p.amount)), mode: p.mode || S.settings.defaultMode, months,
     alloc: allocate(st, months, Math.max(0, Math.round(p.amount))), note: p.note || '', receiptNo: `SR-${String(++S.settings.receiptSeq).padStart(5, '0')}`, by: S.settings.actingAs,
   };
+  // what ties a receipt to the bank: the reference of the transfer, who paid as the statement names them, and where the receipt came from
+  if (p.ref) rec.ref = String(p.ref);
+  if (p.payer) rec.payer = String(p.payer).replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (p.src) rec.src = p.src;
   st.payments.unshift(rec); return rec;
 }
 
@@ -101,6 +105,7 @@ export function deleteStudent(sid) {
 /* ---------------- payments ---------------- */
 export function recordPayment(sid, p) {
   let rec; const st = find(sid);
+  const used = p.ref && receiptByRef(p.ref); if (used) throw new Error(`That bank reference is already on receipt ${used.p.receiptNo} of ${used.s.name}.`); // the same transfer cannot pay twice
   mutate(() => { rec = pushPayment(st, p); },
     { undo: 'Payment', log: { type: 'pay', text: `${inr(p.amount)} from ${st.name} (${p.mode || S.settings.defaultMode}) — ${ymRunsLabel(p.months)}`, ref: sid } });
   return rec;
@@ -108,6 +113,59 @@ export function recordPayment(sid, p) {
 export function voidPayment(sid, pid, reason) {
   mutate(() => { const st = find(sid), p = st.payments.find((x) => x.id === pid); p.voided = true; p.voidReason = reason || ''; p.voidedAt = todayStr(); p.voidedBy = S.settings.actingAs; },
     { undo: 'Payment void', log: { type: 'void', text: `Voided receipt ${find(sid)?.payments.find((x) => x.id === pid)?.receiptNo} of ${find(sid)?.name}${reason ? ` (${reason})` : ''}`, ref: sid } });
+}
+
+/* ---------------- bank statement ---------------- */
+// One undoable step holds at most this many records: the journal keeps a single change under about 300 KB, and a bigger one could not be undone.
+const BATCH = 400;
+const chunks = (list) => { const out = []; for (let i = 0; i < list.length; i += BATCH) out.push(list.slice(i, i + BATCH)); return out; };
+/**
+ * Record payments read from a statement, all in one step (one Undo takes them all back). items: [{ sid, months, amount, date, mode, ref, payer, note }].
+ * A reference that is already on a receipt, or twice in the list, is skipped, so a credit can never be recorded twice. Returns the new receipts.
+ */
+export function recordFromStatement(items) {
+  const taken = usedRefs(), made = [];
+  const ok = items.filter((it) => {
+    if (!find(it.sid) || !it.months || !it.months.length || !(it.amount > 0)) return false;
+    if (it.ref) { if (taken.has(it.ref)) return false; taken.add(it.ref); }
+    return true;
+  });
+  for (const part of chunks(ok)) {
+    const total = part.reduce((n, it) => n + Math.round(it.amount), 0), one = part.length === 1 ? part[0] : null;
+    mutate(() => { for (const it of part) made.push(pushPayment(find(it.sid), { months: it.months, amount: it.amount, date: it.date, mode: it.mode || 'UPI', note: it.note ?? 'Bank statement', ref: it.ref, payer: it.payer, src: 'stmt' })); },
+      { undo: one ? 'Payment from statement' : `${part.length} payments from a statement`, log: { type: 'stmt', text: one ? `${inr(total)} from ${find(one.sid).name} (${one.mode || 'UPI'}), found in the bank statement` : `Recorded ${plural(part.length, 'payment')} worth ${inr(total)} from a bank statement`, ref: one ? one.sid : undefined } });
+  }
+  return made;
+}
+/** Tie receipts that are already in the books to the bank credits that paid them. items: [{ sid, pid, ref, payer }]. Only a live receipt without a reference, and a reference not used elsewhere. */
+export function linkReceipts(items) {
+  const taken = usedRefs(), pick = (it) => find(it.sid)?.payments.find((x) => x.id === it.pid);
+  const ok = items.filter((it) => { const p = pick(it); if (!p || p.voided || p.ref || !it.ref || taken.has(it.ref)) return false; taken.add(it.ref); return true; });
+  for (const part of chunks(ok)) {
+    mutate(() => { for (const it of part) { const p = pick(it); p.ref = String(it.ref); if (it.payer) p.payer = String(it.payer).replace(/\s+/g, ' ').trim().slice(0, 60); } },
+      { undo: part.length === 1 ? 'Receipt matched' : `${part.length} receipts matched`, log: { type: 'link', text: part.length === 1 ? `Receipt ${pick(part[0]).receiptNo} of ${find(part[0].sid).name} matched with its bank credit` : `Matched ${plural(part.length, 'receipt')} with their bank credits`, ref: part.length === 1 ? part[0].sid : undefined } });
+  }
+  return ok.length;
+}
+const SET_ASIDE_KEPT = 400;
+/** Set credits aside as "not a fee" (interest, a refund, the owner's own deposit), so the same statement never offers them again. list: [{ key, date, amount, text }]. */
+export function dismissCredits(list) {
+  const seen = new Set(), ok = list.filter((c) => c.key && !S.recon.dismissed[c.key] && !seen.has(c.key) && seen.add(c.key));
+  for (const part of chunks(ok)) {
+    const total = part.reduce((n, c) => n + c.amount, 0);
+    mutate(() => {
+      const d = S.recon.dismissed;
+      for (const c of part) d[c.key] = { d: c.date, a: c.amount, t: String(c.text || '').replace(/\s+/g, ' ').trim().slice(0, 80), at: todayStr() };
+      const keys = Object.keys(d); if (keys.length > SET_ASIDE_KEPT) keys.sort((a, b) => d[a].d.localeCompare(d[b].d)).slice(0, keys.length - SET_ASIDE_KEPT).forEach((k) => delete d[k]);
+    }, { undo: part.length === 1 ? 'Credit set aside' : `${part.length} credits set aside`, log: { type: 'dismiss', text: `Set aside ${plural(part.length, 'bank credit')} (${inr(total)}) that ${part.length === 1 ? 'is' : 'are'} not fees` } });
+  }
+  return ok.length;
+}
+/** Bring a credit that was set aside back into the statement matching. */
+export function restoreCredit(key) {
+  const c = S.recon.dismissed[key]; if (!c) return false;
+  mutate(() => { delete S.recon.dismissed[key]; }, { undo: 'Credit brought back', log: { type: 'dismiss', text: `Brought back a bank credit of ${inr(c.a)} that had been set aside` } });
+  return true;
 }
 
 /* ---------------- waitlist ---------------- */

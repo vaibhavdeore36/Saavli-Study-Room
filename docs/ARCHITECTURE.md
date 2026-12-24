@@ -49,6 +49,22 @@ A change travels one way: a view calls an op, the op changes `S` inside `mutate(
 
 The calculation reads the fee engine's rules (`feeFor`, `spellMonths`, `paidMap`, the due day), never its own copy, so the overdue total equals the arrears on the Fees tab. A test enforces it for a hand-made hall and for the demo hall.
 
+## A worked example: matching a bank statement
+
+This one reads something from outside, proposes changes and writes only what the owner approves (`docs/STATEMENTS.md` explains it for users).
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Reading | `js/lib/statement.js` | `readStatement` turns a CSV, pasted rows or bank alert messages into credits (date, amount, reference, payer, words). Pure: text in, credits out. A manual column map is accepted when the columns cannot be told for certain. |
+| Matching | `js/lib/matching.js` | `matchAll` scores each credit against each student (mobile number, payer seen before, name words, amount) and sorts it into `sure`, `check`, `booked`, `done`, `ignored` or `none`. Reads the state, changes nothing. |
+| Saving | `js/ops.js` | `recordFromStatement`, `linkReceipts`, `dismissCredits`, `restoreCredit`: the only writers. A bank reference may be on one live receipt only; a long list is saved in steps of 400 so each stays undoable. |
+| Data | `payment.ref`, `payment.payer`, `payment.src`, `recon.dismissed` | Optional fields with defaults in `emptyState()`/`normalize()`, so no migration. The statement itself is never stored. |
+| Screen | `js/views/match.js` | Add, column check and four piles. Module state is thrown away when the sheet closes. |
+| Plug-ins | bottom of `match.js` | A `commands` entry for search. The Fees tab has a button. |
+| Tests | `tests/statement*.test.mjs`, `tests/matching.test.mjs`, `tests/e2e/match.mjs` | Bank layouts, scoring on a small hall and on the demo hall (never a wrong "sure"), undo and History wording, and the whole flow in a browser. |
+
+The shape to copy for any import: **parse (pure) -> propose (pure) -> approve (the owner) -> write through one op -> undo and History for free.**
+
 ## Data formats and upgrades
 
 The stored data carries a format number, `schema` (`SCHEMA` in `store.js`, currently 13, the first). `core/migrations.js` holds the steps that turn format N into N + 1:
@@ -69,4 +85,7 @@ The stored data carries a format number, `schema` (`SCHEMA` in `store.js`, curre
 - Receipts are numbered once and never reused, even after an undo. Voided receipts stay.
 - Features add their own records and fields; they never rewrite another feature's.
 - A new view of existing money (aging, forecasts, reports) is computed from the engine's rules and must agree with the Fees tab to the rupee; it stores nothing of its own.
+- Anything read from outside (a statement, a file) is a **proposal** until the owner accepts it, and only the fields a receipt needs are kept, never the source.
+- A bank reference may be on one live receipt only, so the same transfer cannot pay twice. A voided receipt gives its reference back.
+- A change that touches many records is saved in steps of at most 400 (`BATCH` in `ops.js`): the journal keeps one change under about 300 KB, and a bigger one could not be undone.
 - If a change alters a single rupee in the golden scenario, the test fails and the difference must be reviewed before it is accepted.

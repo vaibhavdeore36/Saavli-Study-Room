@@ -26,6 +26,7 @@ export const emptyState = () => ({
   calendarLogs: {}, attendance: {}, dayClose: {}, activity: [], queues: {},
   cleanerServices: ['Hall Sweeping & Mopping', 'Washrooms Sanitization', 'RO Water & Filter Check', 'Desks & Charging Points Wipe', 'Newspapers Arrangement'],
   expenseCategories: ['Electricity / AC', 'Cleaner Salary', 'Other Maintenance'], seatTags: {},
+  recon: { dismissed: {} }, // statement matching: credits the owner set aside as "not a fee", by their reference
 });
 
 /**
@@ -41,6 +42,8 @@ export function normalize(o, env = {}) {
   delete st.app; delete st.exportedAt; delete st.ledger; // the envelope a backup file is wrapped in is not part of the data
   for (const k of ['students', 'waitlist', 'activity', 'cleanerServices', 'expenseCategories']) if (!Array.isArray(st[k])) st[k] = base[k];
   for (const k of ['seatLog', 'calendarLogs', 'attendance', 'dayClose', 'queues', 'seatTags']) if (!st[k] || typeof st[k] !== 'object') st[k] = {};
+  const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (!plain(st.recon)) st.recon = { dismissed: {} }; else if (!plain(st.recon.dismissed)) st.recon = { ...st.recon, dismissed: {} };
   if (!st.settings.admins.length) st.settings.admins = ['Admin'];
   if (!st.settings.admins.includes(st.settings.actingAs)) st.settings.actingAs = st.settings.admins[0];
   return st;

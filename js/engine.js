@@ -26,6 +26,10 @@ function ix() {
 /* ================= students & seats ================= */
 export const activeStudents = () => ix().active;
 export const studentById = (id) => ix().byId.get(id) || null;
+/** The live receipt (with its student) that already carries a bank reference, or null. A reference can be on one receipt only. */
+/** Every bank reference that is on a live receipt (a voided receipt gives its reference back). */
+export function usedRefs() { const set = new Set(); for (const s of S.students) for (const p of s.payments) if (p.ref && !p.voided) set.add(p.ref); return set; }
+export function receiptByRef(ref) { if (!ref) return null; for (const s of S.students) for (const p of s.payments) if (!p.voided && p.ref === ref) return { s, p }; return null; }
 export const seatBookings = (seat) => ix().bySeat[seat] || [];
 export const slotHours = (sl) => sl.end - sl.start;
 export const studentHours = (s) => sum(s.slots, slotHours);

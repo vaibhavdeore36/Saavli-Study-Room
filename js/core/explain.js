@@ -4,13 +4,13 @@
 // Pure: no DOM, no storage. Names are taken from the entry first (a deleted student is still in the patch that deleted
 // them) and then from the current data, passed as S. Internal bookkeeping (the seat log, the receipt counter) is counted
 // as "hidden" instead of listed; the History screen can still show the raw patch for anyone who wants it.
-import { inr, fmtDate, ymLabel, ymRunsLabel, hourLabel, rangeLabel, plural, dstr } from '../util.js';
+import { inr, fmtDate, ymLabel, ymRunsLabel, hourLabel, rangeLabel, plural, dstr, isUtr } from '../util.js';
 
 const MONEY = new Set(['amount', 'fee', 'monthlyFee', 'defaultMonthlyFee', 'float', 'cashIn', 'cashOut', 'expected', 'counted', 'diff', 'priorExtra']);
 const HOUR = new Set(['start', 'end', 'openHour', 'closeHour']);
 const SWITCH = { enabled: ['off', 'on'], privacy: ['off', 'on'], demo: ['no', 'yes'], pinned: ['no', 'yes'], done: ['not done', 'done'], cleanerPresent: ['absent', 'present'], voided: ['no', 'yes'] };
 const STUDENT = { name: 'Name', phone: 'Phone', parentName: 'Parent name', parentPhone: 'Parent phone', address: 'Area', exam: 'Exam', lang: 'Message language', notes: 'Notes', pinned: 'Pinned to seat', status: 'Status', slots: 'Seats and timings', monthlyFee: 'Monthly fee', feePlan: 'Fee schedule', leftDate: 'Left on', leftReason: 'Reason for leaving', priorExtra: 'Earlier balance', createdAt: 'Admitted on', legacy: 'Earlier payments' };
-const PAYMENT = { amount: 'Amount', date: 'Date', mode: 'Payment mode', months: 'Months covered', note: 'Note', by: 'Received by', receiptNo: 'Receipt number' };
+const PAYMENT = { amount: 'Amount', date: 'Date', mode: 'Payment mode', months: 'Months covered', note: 'Note', by: 'Received by', receiptNo: 'Receipt number', ref: 'Bank reference', payer: 'Payer in the statement', src: 'Recorded from' };
 const WAIT = { name: 'Name', phone: 'Phone', exam: 'Exam', start: 'From', end: 'To', note: 'Note', status: 'Status', followUp: 'Follow up on', lang: 'Message language' };
 const SETTING = { hallName: 'Hall name', hallLocation: 'Location', regNo: 'Registration no.', totalSeats: 'Seats', openHour: 'Opens', closeHour: 'Closes', feeDueDay: 'Fee due day', defaultMonthlyFee: 'Default fee', defaultMode: 'Usual payment mode', upiId: 'UPI ID', upiName: 'Name on the QR', waSignature: 'Message signature', defaultLang: 'Message language', actingAs: 'Acting as', theme: 'Theme', privacy: 'Privacy mode', lock: 'PIN lock', backupFreqDays: 'Backup reminder (days)', lastBackupDate: 'Last backup', churnDays: 'Ghost alert (days)', templates: 'Message templates', demo: 'Demo data' };
 
@@ -54,7 +54,7 @@ const brief = (st) => [
   (st.slots || []).map((x) => `#${x.seat} ${rangeLabel(x.start, x.end)}`).join(' & '), st.monthlyFee ? `${inr(st.monthlyFee)} a month` : '', st.exam,
   (st.payments || []).length ? `paid ${inr(sumPaid(st.payments))} (${st.payments.map((p) => p.receiptNo).join(', ')})` : '',
 ].filter(Boolean).join(' · ');
-const payText = (p) => [inr(p.amount), p.mode, fmtDate(p.date), (p.months || []).length ? ymRunsLabel(p.months) : '', p.note ? `“${clip(p.note, 60)}”` : ''].filter(Boolean).join(' · ');
+const payText = (p) => [inr(p.amount), p.mode, fmtDate(p.date), (p.months || []).length ? ymRunsLabel(p.months) : '', isUtr(p.ref) ? `UTR ${p.ref}` : '', p.note ? `“${clip(p.note, 60)}”` : ''].filter(Boolean).join(' · ');
 const expenseText = (x) => [inr(x.amount), x.service, x.mode, x.note ? `“${clip(x.note, 60)}”` : ''].filter(Boolean).join(' · ');
 const shiftText = (x) => `${x.name} · ${x.inTime} – ${x.outTime}${x.hours ? ` (${x.hours} h)` : ''}`;
 
@@ -141,6 +141,14 @@ function dayClose(o, k) {
   const text = `expected ${inr(d.expected)} · counted ${inr(d.counted)} · ${gap}${d.note ? ` · “${clip(d.note, 60)}”` : ''}`;
   return o.o === 'del' ? k.del('Day close removed', { ...extra, text }) : k.add(o.o === 'add' ? 'Day closed' : 'Day close corrected', { ...extra, text });
 }
+/** Credits set aside from statement matching: recon.dismissed[key] = { d: date, a: amount, t: words of the line, at: when }. */
+function recon(o, k) {
+  if (o.p[1] === 'dismissed' && o.p.length === 3) {
+    const c = o.a || o.b, text = [inr(c.a), fmtDate(c.d), c.t ? `“${clip(c.t, 60)}”` : ''].filter(Boolean).join(' · ');
+    return k.set(o.o === 'del' ? 'Bank credit brought back' : 'Bank credit set aside (not a fee)', { text });
+  }
+  return k.set('Statement matching', { text: 'changed' });
+}
 function setting(o, k) {
   const [, f, g] = o.p;
   if (f === 'admins') return strings('Team member', o, k);
@@ -160,6 +168,7 @@ function route(o, k) {
   if (top === 'expenseCategories') return strings('Expense category', o, k);
   if (top === 'cleanerServices') return strings('Cleaning service', o, k);
   if (top === 'settings') return setting(o, k);
+  if (top === 'recon') return recon(o, k);
   if (top === 'schema') return k.set('Data format', { from: `version ${o.b}`, to: `version ${o.a}` });
   return put(k, o, o.p.map((s, i) => (idOf(s) ? `…${idOf(s).slice(-4)}` : i === 0 ? cap(words(s)) : words(s))).join(' › '), o.p[o.p.length - 1], {});
 }
@@ -211,7 +220,7 @@ export function explain(e, { S = {}, strict = false } = {}) {
 
 /* ---------- what an entry is about: icon and filter groups for the History screen ---------- */
 const OPS = {
-  pay: ['indian-rupee', 'money'], void: ['ban', 'money'], expense: ['receipt', 'money'], close: ['calculator', 'money'],
+  pay: ['indian-rupee', 'money'], stmt: ['landmark', 'money'], link: ['link-2', 'money'], dismiss: ['circle-slash', 'money'], void: ['ban', 'money'], expense: ['receipt', 'money'], close: ['calculator', 'money'],
   admit: ['user-plus', 'students'], edit: ['pencil', 'students'], move: ['arrow-right-left', 'students'], leave: ['door-open', 'students'], rejoin: ['rotate-ccw', 'students'], delete: ['trash-2', 'students'], wait: ['clipboard-list', 'students'],
   settings: ['settings', 'hall'], seat: ['armchair', 'hall'], daylog: ['calendar-days', 'hall'], cleaning: ['brush-cleaning', 'hall'], shift: ['clock', 'hall'], reminder: ['bell', 'hall'],
   undo: ['undo-2', 'undo'], redo: ['redo-2', 'undo'],
@@ -219,7 +228,7 @@ const OPS = {
 };
 const moneyOp = (o) => {
   const [top, a, f] = o.p;
-  if (top === 'dayClose') return true;
+  if (top === 'dayClose' || top === 'recon') return true;
   if (top === 'students') return (o.p.length === 2 && !!(o.a || o.b)?.payments?.length) || f === 'payments' || f === 'monthlyFee' || f === 'feePlan';
   if (top === 'calendarLogs') return a !== undefined && (f === 'expenses' || (o.p.length === 2 && !!(o.a || o.b)?.expenses?.length));
   return top === 'settings' && (f === 'defaultMonthlyFee' || f === 'rateCard');

@@ -271,6 +271,9 @@
    "Other Maintenance"
   ],
   "queues": {},
+  "recon": {
+   "dismissed": {}
+  },
   "schema": 13,
   "seatLog": {
    "1": [

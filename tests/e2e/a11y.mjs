@@ -19,6 +19,19 @@ for (const dark of [false, true]) {
     const v = await scan(); check(`${tab} (${theme}) has no accessibility violations`, v.length === 0, v.join(' | '));
   }
   await pg.evaluate(() => window.saavli.go('today'));
+  // "Match a statement" has several steps: the first, the piles (with the sample statement), the search for a student, and the column check
+  const ODD = ['Foo,Bar,Baz', '12/12/2026,UPI-ASHA PATIL-x@ybl-HDFC0000001-634200099001-PAY,600.00', '13/12/2026,UPI-GAURAV JOSHI-y@ybl-HDFC0000001-634200099002-PAY,800.00'].join('\n');
+  for (const [name, steps] of [['first step', []], ['ready pile', [['mtSample', {}]]], ['to check card', [['mtSample', {}], ['mtTab', { tab: 'look' }]]], ['to check search', [['mtSample', {}], ['mtTab', { tab: 'look' }], ['mtFind', {}]]],
+    ['in books pile', [['mtSample', {}], ['mtTab', { tab: 'books' }]]], ['settled pile', [['mtSample', {}], ['mtTab', { tab: 'rest' }]]], ['column check', 'ODD']]) {
+    await pg.evaluate(async ([st, odd]) => {
+      const { actions } = await import('./js/ui.js'); actions.openMatch();
+      if (st === 'ODD') { const ta = document.querySelector('textarea[data-input=mtText]'); ta.value = odd; ta.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('[data-act=mtRead]').click(); }
+      else for (const [a, x] of st) actions[a](x);
+    }, [steps, ODD]);
+    await pg.waitForTimeout(450);
+    const v = await scan(); check(`match a statement: ${name} (${theme}) has no accessibility violations`, v.length === 0, v.join(' | '));
+    await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); }); await pg.waitForTimeout(200);
+  }
   for (const [name, action, arg] of SHEETS) {
     await pg.evaluate(async ([a, x]) => { const { actions } = await import('./js/ui.js'); const { S } = await import('./js/store.js'); actions[a](x === 'FIRST' ? { id: S.students.find((s) => s.status === 'ACTIVE').id } : x); }, [action, arg]);
     await pg.waitForTimeout(450);

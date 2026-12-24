@@ -1,7 +1,7 @@
 // profile.js - the student sheet in the V3 style: name and contact line, tinted membership + arrears box, grey contact box,
 // amber notes, a mint "fees paid record", then the extras (seat and timing editor, attendance strip, fee months, seat history)
 // and a sticky footer with Edit Details / WhatsApp Receipt / Record Fee.
-import { html, inr, rupee, fmtDate, fmtDay, ymLabel, ymRunsLabel, rangeLabel, hoursLabel, addDays, todayStr, phone10, plural, ymIdx, curYm } from '../util.js';
+import { html, inr, rupee, fmtDate, fmtDay, ymLabel, ymRunsLabel, rangeLabel, hoursLabel, addDays, todayStr, phone10, plural, ymIdx, curYm, isUtr } from '../util.js';
 import { S, LANGS } from '../store.js';
 import { studentById, feeSummary, tenure, attendanceStats, studentHours } from '../engine.js';
 import { markPresent } from '../ops.js';
@@ -37,7 +37,7 @@ function payBox(s, p) {
   const ms = Object.keys(p.alloc || {}).length ? Object.keys(p.alloc).sort() : p.months || [];
   return html`<div class="rounded-2xl border p-3 ${p.voided ? 'border-line bg-card2 opacity-70' : 'border-ok-bd bg-ok-bg'}"><div class="flex items-center gap-2.5"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card text-ok-fg">${ic(MODE_ICON[p.mode] || 'coins', 16)}</span>
     <div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[14px] font-extrabold ${p.voided ? 'line-through' : 'text-ok-fg'}">${rupee(p.amount)}<span class="text-[12px] font-semibold text-mute">${p.mode}</span>${p.voided ? html`<span class="chip chip-bad">Voided</span>` : ''}</div>
-      <div class="muted">${fmtDate(p.date)}${ms.length ? ` · ${ymRunsLabel(ms)}` : ''} · ${p.receiptNo}${p.note ? ` · ${p.note}` : ''}</div>${p.voided && p.voidReason ? html`<div class="text-[11px] text-bad-fg">Reason: ${p.voidReason}</div>` : ''}</div>
+      <div class="muted">${fmtDate(p.date)}${ms.length ? ` · ${ymRunsLabel(ms)}` : ''} · ${p.receiptNo}${isUtr(p.ref) ? ` · UTR ${p.ref}` : ''}${p.note ? ` · ${p.note}` : ''}</div>${p.voided && p.voidReason ? html`<div class="text-[11px] text-bad-fg">Reason: ${p.voidReason}</div>` : ''}</div>
     ${p.voided ? '' : html`<button class="btn btn-g btn-xs" data-act="receiptShare" data-id="${s.id}" data-pid="${p.id}" aria-label="Share receipt">${ic('share-2', 14)}</button><button class="btn btn-g btn-xs" data-act="payVoid" data-id="${s.id}" data-pid="${p.id}" aria-label="Void payment">${ic('ban', 14)}</button>`}</div></div>`;
 }
 const newest = (s) => [...s.payments].sort((a, b) => b.date.localeCompare(a.date) || String(b.receiptNo || '').localeCompare(String(a.receiptNo || '')));

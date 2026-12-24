@@ -2,10 +2,11 @@
 // UPI QR for the exact amount, instant shareable receipt. Voiding replaces V3's meaningless "mark arrears".
 import { html, raw, inr, rupee, ymLabel, ymAdd, curYm, ymRunsLabel, todayStr, plural } from '../util.js';
 import { S, MODES } from '../store.js';
-import { studentById, activeStudents, feeSummary, feeFor, paidMap } from '../engine.js';
+import { studentById, activeStudents, feeSummary, feeFor, paidMap, receiptByRef } from '../engine.js';
 import { recordPayment, voidPayment } from '../ops.js';
 import { ic, register, forms, inputs, openSheet, sheetHead, field, toast, toastUndo, promptBox, readForm, avatar, feeChip } from '../ui.js';
 import { qrSvg, upiLink } from './receipt.js';
+import { cleanRef } from '../lib/statement.js';
 
 let cl = null, pick = '';
 function monthOptions(s) {
@@ -36,11 +37,12 @@ function render() {
         ${field('Date', html`<input type="date" name="date" class="field" value="${cl.date}" max="${todayStr()}">`)}</div>
       <div><div class="lbl">Paid by</div><div class="seg w-full">${MODES.map((m) => html`<button type="button" class="flex-1 ${cl.mode === m ? 'on' : ''}" data-act="collectMode" data-mode="${m}">${m}</button>`)}</div></div>
       ${cl.mode === 'UPI' ? (upi ? html`<div class="rounded-xl border border-line p-3 text-center"><div class="mx-auto w-fit rounded-xl bg-white p-2 shadow-xs">${raw(qrSvg(link, { size: 190 }))}</div><div class="mt-2 text-[13px] font-bold">Scan to pay ${rupee(amt)}</div><div class="muted">${S.settings.upiId}</div><a class="btn btn-s btn-sm mt-2" href="${link}">${ic('smartphone', 14)}Open UPI app on this phone</a></div>` : html`<div class="rounded-xl border border-dashed border-line p-3 text-xs text-mute">Add your UPI ID in <button type="button" class="font-bold text-acc-fg underline" data-act="settings">Settings</button> to show a payment QR with the exact amount here.</div>`) : ''}
-      ${field('Note (optional)', html`<input name="note" class="field" value="${cl.note}" placeholder="e.g. paid by parent, UTR last 4 digits">`)}
+      ${cl.mode === 'Cash' ? '' : field('Bank reference (optional)', html`<input name="ref" class="field" value="${cl.ref}" placeholder="e.g. 634512345678" autocomplete="off" autocapitalize="characters" spellcheck="false">`, 'The UTR or transaction number. A statement can then match this payment, and the same transfer cannot be recorded twice.')}
+      ${field('Note (optional)', html`<input name="note" class="field" value="${cl.note}" placeholder="e.g. paid by parent">`)}
       <button class="btn btn-p btn-block min-h-[46px]" ${cl.months.length && amt > 0 ? '' : 'disabled'}>${ic('check', 16)}Record ${rupee(amt)} received</button></form>`;
 }
 const refresh = () => openSheet(render, { push: cl.push });
-function sync(f, ev) { const d = readForm(f); if (ev.target.name === 'amount') cl.touched = true; if ('amount' in d) cl.amount = d.amount; cl.date = d.date || todayStr(); cl.note = d.note || ''; }
+function sync(f, ev) { const d = readForm(f); if (ev.target.name === 'amount') cl.touched = true; if ('amount' in d) cl.amount = d.amount; cl.date = d.date || todayStr(); cl.note = d.note || ''; cl.ref = d.ref ?? cl.ref; }
 inputs.collectSync = (f, ev) => { if (!cl) return; sync(f, ev); if (ev.type === 'input' && ev.target.name === 'amount') { const b = f.querySelector('button.btn-p'); if (b) b.disabled = !(Number(cl.amount) > 0 && cl.months.length); } };
 inputs.collectSearch = (el) => { pick = el.value.trim(); const t = pick.toLowerCase(); const list = activeStudents().filter((s) => !t || `${s.name} ${s.phone} ${s.slots.map((x) => `#${x.seat}`).join(' ')}`.toLowerCase().includes(t)).sort((a, b) => feeSummary(b).arrearsAmt - feeSummary(a).arrearsAmt || a.name.localeCompare(b.name)).slice(0, 40); const l = document.getElementById('collectList'); if (l) l.innerHTML = String(pickList(list)); };
 
@@ -48,7 +50,7 @@ register({
   collectFee: (d) => {
     if (!d.id) { pick = ''; openSheet(picker, { push: false }); return; }
     const s = studentById(d.id); if (!s) return;
-    cl = { sid: s.id, months: defaults(s), amount: '', touched: false, mode: S.settings.defaultMode, date: todayStr(), note: '', push: true }; refresh();
+    cl = { sid: s.id, months: defaults(s), amount: '', touched: false, mode: S.settings.defaultMode, date: todayStr(), note: '', ref: '', push: true }; refresh();
   },
   collectMonth: (d) => { const m = cl.months, i = m.indexOf(d.ym); if (i >= 0) m.splice(i, 1); else m.push(d.ym); m.sort(); cl.touched = false; refresh(); },
   collectMode: (d) => { cl.mode = d.mode; refresh(); },
@@ -62,7 +64,10 @@ forms.collect = () => {
   const s = studentById(cl.sid), amt = amountNow(s);
   if (!cl.months.length) return toast('Choose at least one month', { type: 'bad' });
   if (!(amt > 0)) return toast('Enter the amount received', { type: 'bad' });
-  const rec = recordPayment(cl.sid, { months: cl.months, amount: amt, mode: cl.mode, date: cl.date, note: cl.note }), f = feeSummary(s);
+  const typed = cl.mode === 'Cash' ? '' : String(cl.ref || '').trim(), ref = typed && cleanRef(typed);
+  if (typed && !ref) return toast('A bank reference is 6 or more digits, or 8 to 24 letters and numbers. Leave it empty if you do not have it.', { type: 'bad', ms: 6000 });
+  const used = ref && receiptByRef(ref); if (used) return toast(`That bank reference is already on receipt ${used.p.receiptNo} (${used.s.name}). The same transfer cannot be recorded twice.`, { type: 'bad', ms: 6000 });
+  const rec = recordPayment(cl.sid, { months: cl.months, amount: amt, mode: cl.mode, date: cl.date, note: cl.note, ref }), f = feeSummary(s);
   cl = null;
   openSheet(() => html`${sheetHead('Payment recorded', `Receipt ${rec.receiptNo}`)}<div class="flex flex-col items-center py-2 text-center"><span class="flex h-14 w-14 items-center justify-center rounded-full bg-ok-bg text-ok">${ic('check', 28)}</span><div class="mt-3 text-2xl font-extrabold">${rupee(rec.amount)}</div><div class="muted">${s.name} · ${ymRunsLabel(rec.months)} · ${rec.mode}</div>
     ${f.arrears.length ? html`<div class="chip chip-bad mt-3">${inr(f.arrearsAmt)} still pending (${ymRunsLabel(f.arrearMonths)})</div>` : html`<div class="chip chip-ok mt-3">${ic('check', 12)}All dues cleared</div>`}</div>

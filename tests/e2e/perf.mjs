@@ -17,6 +17,11 @@ const run = async (total) => pg.evaluate(async (N) => {
   await time('fee summaries (cold)', () => { E.activeStudents().forEach((s) => E.feeSummary(s)); });
   for (const tab of ['today', 'seats', 'students', 'fees', 'revenue', 'calendar']) await time(tab, () => window.saavli.go(tab));
   for (const [k, tab] of [['money outlook: overdue', 'overdue'], ['money outlook: collection', 'collection'], ['money outlook: next month', 'next']]) await time(k, () => actions.openOutlook({ tab }));
+  // a 600-payment statement (about a year of a busy hall) against all 650 students: read, matched and shown
+  const { toCSV, todayStr, addDays } = await import('./js/util.js'), names = S.students.map((s) => s.name.toUpperCase()), today = todayStr(), rows = [['Date', 'Narration', 'Chq./Ref.No.', 'Withdrawal Amt.', 'Deposit Amt.', 'Closing Balance']];
+  for (let i = 0; i < 600; i++) rows.push([addDays(today, -(i % 60)).split('-').reverse().join('/'), `UPI-${names[(i * 7) % names.length]}-x@OKHDFCBANK-HDFC0000001-${634000000000 + i * 13}-PAYMENT FROM PHONE`, '', '', `${500 + (i % 7) * 100}.00`, '99999.00']);
+  await time('match a statement: 600 payments read, matched, shown', () => { actions.openMatch(); const ta = document.querySelector('textarea[data-input=mtText]'); ta.value = toCSV(rows); ta.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('[data-act=mtRead]').click(); });
+  await time('match a statement: to check pile', () => actions.mtTab({ tab: 'look' }));
   await time('fees list view', () => actions.feeView({ v: 'list' })); await time('seats timeline', () => { window.saavli.go('seats'); actions.seatMode({ m: 'timeline' }); });
   await time('palette search', () => { actions.palette(); const i = document.querySelector('#sheetRoot input, #dialogRoot input'); if (i) { i.value = 'a'; i.dispatchEvent(new Event('input', { bubbles: true })); } });
   const json = JSON.stringify(S); const t0 = performance.now(); JSON.stringify(S); t['serialize ms'] = Math.round(performance.now() - t0);
