@@ -57,6 +57,27 @@ export function setFee(sid, fee, fromYm = curYm()) {
   }, { undo: 'Fee change', log: { type: 'edit', text: `Fee of ${find(sid)?.name} set to ${inr(fee)} from ${fromYm}`, ref: sid } });
 }
 
+/**
+ * Change the monthly fee of many students in ONE undoable step. items: [{ sid, fee, from }], each the new fee from that month on
+ * (earlier months and every receipt stay as they were). `settings` moves the default fee and the rate card in the same step, so new
+ * admissions pay the new price too. Returns how many students were changed, or 0 when nothing was (an empty list, or more than FEE_CHANGE_MAX).
+ * One step can cover at most FEE_CHANGE_MAX students: the journal keeps a change under about 300 KB and a bigger one could not be undone
+ * (about 2,000 students fit; the limit leaves room for longer ids and a second change in the same step).
+ */
+export const FEE_CHANGE_MAX = 1000;
+export function applyFeeChange(items, { settings = null, text = '' } = {}) {
+  const todo = items.filter((i) => find(i.sid) && Number.isFinite(i.fee) && i.fee >= 0 && /^\d{4}-(0[1-9]|1[0-2])$/.test(i.from));
+  if (!todo.length || todo.length > FEE_CHANGE_MAX) return 0;
+  mutate(() => {
+    for (const i of todo) {
+      const st = find(i.sid); st.feePlan = (st.feePlan || []).filter((p) => p.from !== i.from); st.feePlan.push({ from: i.from, fee: Math.round(i.fee) });
+      st.feePlan.sort((a, b) => a.from.localeCompare(b.from)); st.monthlyFee = feeFor(st, curYm());
+    }
+    if (settings) patchSettings(settings);
+  }, { undo: `Fee change for ${plural(todo.length, 'student')}`, log: { type: 'fees', text: text || `Fees changed for ${plural(todo.length, 'student')}` } });
+  return todo.length;
+}
+
 export function addSlot(sid, slot) {
   mutate(() => { const st = find(sid); st.slots.push({ ...slot }); seatLogAdd(slot.seat, st, 'Added extra slot', '', slot); }, { log: { type: 'move', text: `${find(sid)?.name}: added slot ${slotText(slot)}`, ref: sid } });
 }
@@ -210,7 +231,6 @@ export function closeDay(date, { counted, float, note }) {
   mutate(() => { S.dayClose[date] = { date, float, cashIn: cf.cashIn, cashOut: cf.cashOut, expected, counted, diff: counted - expected, note: note || '', by: S.settings.actingAs, at: new Date().toISOString() }; },
     { log: { type: 'close', text: `Day closed ${date}: counted ${inr(counted)} vs expected ${inr(expected)}` } });
 }
-export function saveSettings(patch, text = 'Settings updated') {
-  mutate(() => { for (const [k, v] of Object.entries(patch)) { if (k === 'rateCard') S.settings.rateCard = { ...S.settings.rateCard, ...v }; else S.settings[k] = v; } }, { log: { type: 'settings', text } });
-}
+const patchSettings = (patch) => { for (const [k, v] of Object.entries(patch)) { if (k === 'rateCard') S.settings.rateCard = { ...S.settings.rateCard, ...v }; else S.settings[k] = v; } };
+export function saveSettings(patch, text = 'Settings updated') { mutate(() => patchSettings(patch), { log: { type: 'settings', text } }); }
 export function setSeatTags(seat, tags) { mutate(() => { if (tags.length) S.seatTags[seat] = tags; else delete S.seatTags[seat]; }); }

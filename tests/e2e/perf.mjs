@@ -22,6 +22,11 @@ const run = async (total) => pg.evaluate(async (N) => {
   for (let i = 0; i < 600; i++) rows.push([addDays(today, -(i % 60)).split('-').reverse().join('/'), `UPI-${names[(i * 7) % names.length]}-x@OKHDFCBANK-HDFC0000001-${634000000000 + i * 13}-PAYMENT FROM PHONE`, '', '', `${500 + (i % 7) * 100}.00`, '99999.00']);
   await time('match a statement: 600 payments read, matched, shown', () => { actions.openMatch(); const ta = document.querySelector('textarea[data-input=mtText]'); ta.value = toCSV(rows); ta.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('[data-act=mtRead]').click(); });
   await time('match a statement: to check pile', () => actions.mtTab({ tab: 'look' }));
+  // the price lab on the same hall: opening it (the ladder, the what-if, the records block), a percent change, a cut, and the break-even tab with a cost typed
+  await time('price lab: open', () => actions.openLab({}));
+  await time('price lab: a percent change', () => actions.labKind({ k: 'percent' }));
+  await time('price lab: a cut', () => actions.labDir({ d: 'down' }));
+  await time('price lab: break-even with a cost typed', () => { actions.labTab({ tab: 'even' }); const i = document.querySelector('#labCost'); i.value = '90000'; i.dispatchEvent(new Event('input', { bubbles: true })); });
   await time('fees list view', () => actions.feeView({ v: 'list' })); await time('seats timeline', () => { window.saavli.go('seats'); actions.seatMode({ m: 'timeline' }); });
   await time('palette search', () => { actions.palette(); const i = document.querySelector('#sheetRoot input, #dialogRoot input'); if (i) { i.value = 'a'; i.dispatchEvent(new Event('input', { bubbles: true })); } });
   const json = JSON.stringify(S); const t0 = performance.now(); JSON.stringify(S); t['serialize ms'] = Math.round(performance.now() - t0);
@@ -32,16 +37,26 @@ const run = async (total) => pg.evaluate(async (N) => {
     for (let i = 0; i < 9; i++) { const a = performance.now(); ops.recordPayment(sid, { months: ['2027-01'], amount: 100 + i, mode: 'Cash', date: day }); ms.push(performance.now() - a); }
     ms.sort((x, y) => x - y); t['payment ms'] = Math.round(ms[4]); t['journal entries'] = ledger.pending.length;
   } catch (e) { t['payment ms'] = 'ERR ' + String(e.message).slice(0, 60); }
+  // a rise of Rs 100 for every student at once (the price lab's "Change fees"): one write, one journal entry, and one Undo that puts every fee schedule back
+  try {
+    const ops = await import('./js/ops.js'), P = await import('./js/lib/pricing.js'), { undoHandle } = await import('./js/store.js'), { doUndo } = await import('./js/ui.js'), { curYm } = await import('./js/util.js');
+    const plan = P.plan({ change: { kind: 'amount', value: 100 }, rungs: P.ladder().rungs.map((r) => r.fee), from: curYm() }), before = JSON.stringify(S.students.map((s) => s.feePlan));
+    const a = performance.now(); ops.applyFeeChange(plan.items.map((i) => ({ sid: i.sid, fee: i.to, from: i.from })), { text: 'perf' }); t['fee change ms'] = Math.round(performance.now() - a);
+    t['fee change students'] = plan.items.length; const h = undoHandle(); doUndo(h);
+    t['fee change undone'] = JSON.stringify(S.students.map((s) => s.feePlan)) === before ? 1 : 0;
+  } catch (e) { t['fee change ms'] = 'ERR ' + String(e.message).slice(0, 60); }
   return { students: S.students.length, seats: S.settings.totalSeats, stateMB: +(json.length / 1048576).toFixed(2), heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, ms: t };
 }, total);
 for (const n of [0, 650]) {
   const r = await run(n); const label = `${r.students} students`;
   console.log(`${label} / ${r.seats} seats | state ${r.stateMB} MB | JS heap ${r.heapMB} MB`);
-  for (const [k, v] of Object.entries(r.ms)) if (!['serialize ms', 'payment ms', 'journal entries'].includes(k)) check(`${label}: ${k} renders within ${BUDGET_MS} ms`, typeof v === 'number' && v <= BUDGET_MS, String(v));
+  for (const [k, v] of Object.entries(r.ms)) if (!['serialize ms', 'payment ms', 'journal entries', 'fee change ms', 'fee change students', 'fee change undone'].includes(k)) check(`${label}: ${k} renders within ${BUDGET_MS} ms`, typeof v === 'number' && v <= BUDGET_MS, String(v));
   check(`${label}: saved state stays under 2 MB`, r.stateMB < 2, `${r.stateMB} MB`);
   check(`${label}: serializing the state takes under 60 ms`, r.ms['serialize ms'] <= 60, `${r.ms['serialize ms']} ms`);
   check(`${label}: recording a payment, journal included, takes under 80 ms (measured ${r.ms['payment ms']} ms)`, typeof r.ms['payment ms'] === 'number' && r.ms['payment ms'] <= 80, String(r.ms['payment ms']));
   check(`${label}: every payment made one journal entry`, r.ms['journal entries'] === 9, String(r.ms['journal entries']));
+  check(`${label}: a fee rise for ${r.ms['fee change students']} students, journal included, takes under 400 ms (measured ${r.ms['fee change ms']} ms)`, typeof r.ms['fee change ms'] === 'number' && r.ms['fee change ms'] <= 400, String(r.ms['fee change ms']));
+  check(`${label}: one Undo puts every fee schedule back after a fee rise`, r.ms['fee change undone'] === 1, String(r.ms['fee change undone']));
   await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); });
 }
 summary(errs); await b.close();

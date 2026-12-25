@@ -6,7 +6,7 @@ import { launch, URL_, check, summary } from './lib.mjs';
 const axeSource = fs.readFileSync(process.env.AXE_PATH || createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const { b, pg, errs } = await launch({ w: 390, h: 844 });
 await pg.goto(URL_, { waitUntil: 'networkidle' });
-await pg.evaluate(async () => { const { buildDemo } = await import('./js/demo.js'); const { replaceState } = await import('./js/store.js'); replaceState(buildDemo()); });
+await pg.evaluate(async () => { const { buildDemo } = await import('./js/demo.js'); const { replaceState, commit } = await import('./js/store.js'); replaceState(buildDemo()); commit('demo'); }); // like loading the demo in the app: the journal starts from this state, so an Undo below only takes back its own change
 await pg.evaluate(axeSource); // evaluate is not subject to the page's CSP, addScriptTag is
 const scan = () => pg.evaluate(async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'best-practice'], resultTypes: ['violations'] })).violations.map((v) => `${v.id}(${v.nodes.length}) e.g. ${v.nodes[0].target.join(' ').slice(0, 70)}`));
 const SHEETS = [['student profile', 'openStudent', 'FIRST'], ['collect fees', 'collectFee', {}], ['admit', 'admit', {}], ['settings', 'settings', {}], ['history', 'openHistory', {}],
@@ -30,6 +30,22 @@ for (const dark of [false, true]) {
     }, [steps, ODD]);
     await pg.waitForTimeout(450);
     const v = await scan(); check(`match a statement: ${name} (${theme}) has no accessibility violations`, v.length === 0, v.join(' | '));
+    await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); }); await pg.waitForTimeout(200);
+  }
+  // "Price lab": a rise, a cut, a percent change, nothing chosen, both tabs, a typed cost, the question before changing fees and the done screen
+  const LAB = [['change fees', []], ['a cut', [['labDir', { d: 'down' }]]], ['a percent change', [['labKind', { k: 'percent' }]]], ['no fee chosen', [['labNone', {}]]], ['break-even', [['labTab', { tab: 'even' }]]],
+    ['break-even with a cost typed', [['labTab', { tab: 'even' }], 'COST']], ['the question before changing fees', 'ASK'], ['fees changed', 'DONE']];
+  for (const [name, steps] of LAB) {
+    await pg.evaluate(async (st) => {
+      const { actions } = await import('./js/ui.js'); actions.openLab({});
+      if (Array.isArray(st)) for (const s of st) { if (s === 'COST') { const i = document.querySelector('#labCost'); i.value = '60000'; i.dispatchEvent(new Event('input', { bubbles: true })); } else actions[s[0]](s[1]); }
+    }, steps);
+    if (steps === 'ASK' || steps === 'DONE') { await pg.click('[data-act=labApply]'); await pg.waitForSelector('#dialogRoot .sheet'); }
+    if (steps === 'DONE') { await pg.click('#dialogRoot button:has-text("Change fees")'); await pg.waitForSelector('#labDoneTitle'); }
+    await pg.waitForTimeout(450);
+    const v = await scan(); check(`price lab: ${name} (${theme}) has no accessibility violations`, v.length === 0, v.join(' | '));
+    if (steps === 'ASK') { await pg.click('#dialogRoot button:has-text("Cancel")'); await pg.waitForTimeout(200); }
+    if (steps === 'DONE') { await pg.click('[data-act=labUndo]'); await pg.waitForTimeout(200); }
     await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); }); await pg.waitForTimeout(200);
   }
   for (const [name, action, arg] of SHEETS) {

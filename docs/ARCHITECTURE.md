@@ -65,6 +65,21 @@ This one reads something from outside, proposes changes and writes only what the
 
 The shape to copy for any import: **parse (pure) -> propose (pure) -> approve (the owner) -> write through one op -> undo and History for free.**
 
+## A worked example: trying a price change
+
+This one answers "what if?" with arithmetic the owner can follow, lets them play without writing anything, and then does the whole thing in one undoable step (`docs/PRICE-LAB.md` explains it for users).
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Logic | `js/lib/pricing.js` | `ladder` (who pays what), `whatIf` (income after a rise or cut, the table of leavers, break-even leavers), `plan` (student by student: new fee and the month it starts), `movement` and `loggedCosts` (the hall's own history), `breakEven` (what a seat-hour costs and how full the hall must be). Pure functions of the state with a `today` argument. |
+| Saving | `js/ops.js` | `applyFeeChange` is the only writer: up to `FEE_CHANGE_MAX` students, their fee schedules and optionally the default fee, the rate card and the planning cost, in the same step. Above the cap it writes nothing. |
+| Screen | `js/views/lab.js` | Two tabs. What the person is trying lives in module state and is thrown away with the sheet; typing repaints only the regions below the input, so the cursor stays. |
+| Message | `js/views/msg.js` | A `feeNotice` template in English, Marathi and Hindi. |
+| Plug-ins | bottom of `lab.js` | Two `commands` entries for search; the Fees tab has a button. |
+| Tests | `tests/pricing.test.mjs`, `tests/e2e/lab.mjs` | Exact numbers on a hall of 30 made by hand, properties on the demo hall, the cap, and the screen compared with the calculation in a browser. |
+
+The shape to copy for any "what if": **compute (pure) -> let the owner play (writes nothing) -> confirm in words -> apply through one op -> Undo, History and a message for the people affected.**
+
 ## Data formats and upgrades
 
 The stored data carries a format number, `schema` (`SCHEMA` in `store.js`, currently 13, the first). `core/migrations.js` holds the steps that turn format N into N + 1:
@@ -87,5 +102,6 @@ The stored data carries a format number, `schema` (`SCHEMA` in `store.js`, curre
 - A new view of existing money (aging, forecasts, reports) is computed from the engine's rules and must agree with the Fees tab to the rupee; it stores nothing of its own.
 - Anything read from outside (a statement, a file) is a **proposal** until the owner accepts it, and only the fields a receipt needs are kept, never the source.
 - A bank reference may be on one live receipt only, so the same transfer cannot pay twice. A voided receipt gives its reference back.
+- A change must stay inside what the journal can take back: one step of at most 1,000 students for a fee change (`FEE_CHANGE_MAX`), and the screen says so before it asks. An Undo button that cannot work is worse than no button.
 - A change that touches many records is saved in steps of at most 400 (`BATCH` in `ops.js`): the journal keeps one change under about 300 KB, and a bigger one could not be undone.
 - If a change alters a single rupee in the golden scenario, the test fails and the difference must be reviewed before it is accepted.

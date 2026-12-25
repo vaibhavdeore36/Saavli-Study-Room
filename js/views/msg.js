@@ -1,8 +1,8 @@
 // msg.js - Message Studio: WhatsApp reminders, receipts and nudges in English, Marathi and Hindi, to the student or the
 // parent, one tap per person (WhatsApp does not allow silent bulk sending), with a persistent sent-tracker per day.
-import { html, inr, ymLabel, ymRunsLabel, rangeLabel, fmtDate, todayStr, waLink, phoneOk, plural } from '../util.js';
+import { html, inr, ymLabel, ymAdd, curYm, ymRunsLabel, rangeLabel, fmtDate, todayStr, waLink, phoneOk, plural } from '../util.js';
 import { S, LANGS } from '../store.js';
-import { activeStudents, studentById, feeSummary, churnList } from '../engine.js';
+import { activeStudents, studentById, feeSummary, feeFor, churnList } from '../engine.js';
 import { mutate } from '../store.js';
 import { ic, register, inputs, openSheet, sheetHead, copyText, avatar, empty } from '../ui.js';
 
@@ -15,6 +15,7 @@ export const TPL = {
   welcome: { icon: 'party-popper', label: 'Welcome', en: 'Welcome to {hall}! Seat #{seat} ({time}) is reserved. Monthly fee {fee}. Wishing you a great start to your preparation!', mr: '{hall} मध्ये स्वागत आहे! जागा #{seat} ({time}) राखीव आहे. मासिक फी {fee}. अभ्यासासाठी खूप शुभेच्छा!', hi: '{hall} में आपका स्वागत है! सीट #{seat} ({time}) आरक्षित है। मासिक फीस {fee}। पढ़ाई के लिए शुभकामनाएँ!' },
   seatChange: { icon: 'shuffle', label: 'Seat changed', en: 'The seat has changed to #{seat} ({time}) from tomorrow. Timings stay the same. Sorry for the inconvenience. - {hall}', mr: 'उद्यापासून जागा बदलून #{seat} ({time}) झाली आहे. वेळ तीच राहील. गैरसोयीबद्दल क्षमस्व. - {hall}', hi: 'कल से सीट बदलकर #{seat} ({time}) हो गई है। समय वही रहेगा। असुविधा के लिए खेद है। - {hall}' },
   ghost: { icon: 'ghost', label: 'We miss you', en: 'We have missed you at {hall}! Hope all is well. Seat #{seat} is waiting for you. If you need to change timings or need any support, just tell us.', mr: '{hall} मध्ये तुमची आठवण येतेय! सगळं ठीक आहे ना? जागा #{seat} तुमची वाट पाहतेय. वेळ बदलायची असेल किंवा काही मदत हवी असेल तर कळवा.', hi: '{hall} में आपकी कमी खल रही है! सब ठीक है ना? सीट #{seat} आपका इंतज़ार कर रही है। समय बदलना हो या कोई मदद चाहिए तो बताइए।' },
+  feeNotice: { icon: 'coins', label: 'Fee change', en: 'From {fromMonth}, the monthly fee at {hall} will be {newFee} (it is {oldFee} now). Thank you for studying with us. - {hall}', mr: '{fromMonth} पासून {hall} ची मासिक फी {newFee} होईल (सध्या {oldFee}). आमच्यासोबत अभ्यास केल्याबद्दल धन्यवाद. - {hall}', hi: '{fromMonth} से {hall} की मासिक फीस {newFee} होगी (अभी {oldFee})। हमारे साथ पढ़ाई करने के लिए धन्यवाद। - {hall}' },
   custom: { icon: 'pencil', label: 'Custom', en: 'Dear students, ', mr: 'प्रिय विद्यार्थी, ', hi: 'प्रिय विद्यार्थियों, ' },
 };
 const PAY = { en: ['by UPI ({upi}) or cash at the desk', 'at the desk'], mr: ['UPI ({upi}) किंवा रोख रक्कम काउंटरवर', 'काउंटरवर'], hi: ['UPI ({upi}) या नकद काउंटर पर', 'काउंटर पर'] };
@@ -22,7 +23,8 @@ const PAY = { en: ['by UPI ({upi}) or cash at the desk', 'at the desk'], mr: ['U
 export function vars(s, tpl, lang, ctx = {}) {
   const f = feeSummary(s), sl = s.slots, pay = (S.settings.upiId ? PAY[lang][0] : PAY[lang][1]).replace('{upi}', S.settings.upiId);
   const p = ctx.pid ? s.payments.find((x) => x.id === ctx.pid) : s.payments.find((x) => !x.voided);
-  return { first: s.name.split(' ')[0], name: s.name, parent: (s.parentName || '').split(' ')[0] || { en: 'Sir/Madam', mr: 'सर/मॅडम', hi: 'महोदय/महोदया' }[lang], hall: S.settings.hallName, seat: sl.map((x) => x.seat).join(', '), time: sl.map((x) => rangeLabel(x.start, x.end)).join(', '),
+  const up = (s.feePlan || []).filter((x) => x.from >= curYm()).slice(-1)[0]; // the latest fee change from this month on, for the fee-change notice
+  return { newFee: inr(up ? up.fee : f.fee), oldFee: inr(up ? feeFor(s, ymAdd(up.from, -1)) : f.fee), fromMonth: ymLabel(up ? up.from : curYm()), first: s.name.split(' ')[0], name: s.name, parent: (s.parentName || '').split(' ')[0] || { en: 'Sir/Madam', mr: 'सर/मॅडम', hi: 'महोदय/महोदया' }[lang], hall: S.settings.hallName, seat: sl.map((x) => x.seat).join(', '), time: sl.map((x) => rangeLabel(x.start, x.end)).join(', '),
     fee: inr(f.fee), amount: tpl === 'receipt' && p ? inr(p.amount) : tpl === 'due' ? inr(f.dueAmt || f.arrearsAmt || f.fee) : inr(f.arrearsAmt || f.fee), months: tpl === 'receipt' && p ? ymRunsLabel(p.months) : ymRunsLabel(f.arrearMonths), month: f.dueSoon[0] ? ymLabel(f.dueSoon[0].ym) : ymLabel(f.curMonth ? f.curMonth.ym : todayStr().slice(0, 7)),
     day: S.settings.feeDueDay, payHow: pay, upi: S.settings.upiId, no: p ? p.receiptNo : '', date: p ? fmtDate(p.date) : '', mode: p ? p.mode : '' };
 }

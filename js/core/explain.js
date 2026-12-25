@@ -6,13 +6,13 @@
 // as "hidden" instead of listed; the History screen can still show the raw patch for anyone who wants it.
 import { inr, fmtDate, ymLabel, ymRunsLabel, hourLabel, rangeLabel, plural, dstr, isUtr } from '../util.js';
 
-const MONEY = new Set(['amount', 'fee', 'monthlyFee', 'defaultMonthlyFee', 'float', 'cashIn', 'cashOut', 'expected', 'counted', 'diff', 'priorExtra']);
+const MONEY = new Set(['amount', 'fee', 'monthlyFee', 'defaultMonthlyFee', 'monthlyCost', 'float', 'cashIn', 'cashOut', 'expected', 'counted', 'diff', 'priorExtra']);
 const HOUR = new Set(['start', 'end', 'openHour', 'closeHour']);
 const SWITCH = { enabled: ['off', 'on'], privacy: ['off', 'on'], demo: ['no', 'yes'], pinned: ['no', 'yes'], done: ['not done', 'done'], cleanerPresent: ['absent', 'present'], voided: ['no', 'yes'] };
 const STUDENT = { name: 'Name', phone: 'Phone', parentName: 'Parent name', parentPhone: 'Parent phone', address: 'Area', exam: 'Exam', lang: 'Message language', notes: 'Notes', pinned: 'Pinned to seat', status: 'Status', slots: 'Seats and timings', monthlyFee: 'Monthly fee', feePlan: 'Fee schedule', leftDate: 'Left on', leftReason: 'Reason for leaving', priorExtra: 'Earlier balance', createdAt: 'Admitted on', legacy: 'Earlier payments' };
 const PAYMENT = { amount: 'Amount', date: 'Date', mode: 'Payment mode', months: 'Months covered', note: 'Note', by: 'Received by', receiptNo: 'Receipt number', ref: 'Bank reference', payer: 'Payer in the statement', src: 'Recorded from' };
 const WAIT = { name: 'Name', phone: 'Phone', exam: 'Exam', start: 'From', end: 'To', note: 'Note', status: 'Status', followUp: 'Follow up on', lang: 'Message language' };
-const SETTING = { hallName: 'Hall name', hallLocation: 'Location', regNo: 'Registration no.', totalSeats: 'Seats', openHour: 'Opens', closeHour: 'Closes', feeDueDay: 'Fee due day', defaultMonthlyFee: 'Default fee', defaultMode: 'Usual payment mode', upiId: 'UPI ID', upiName: 'Name on the QR', waSignature: 'Message signature', defaultLang: 'Message language', actingAs: 'Acting as', theme: 'Theme', privacy: 'Privacy mode', lock: 'PIN lock', backupFreqDays: 'Backup reminder (days)', lastBackupDate: 'Last backup', churnDays: 'Ghost alert (days)', templates: 'Message templates', demo: 'Demo data' };
+const SETTING = { hallName: 'Hall name', hallLocation: 'Location', regNo: 'Registration no.', totalSeats: 'Seats', openHour: 'Opens', closeHour: 'Closes', feeDueDay: 'Fee due day', defaultMonthlyFee: 'Default fee', defaultMode: 'Usual payment mode', upiId: 'UPI ID', upiName: 'Name on the QR', waSignature: 'Message signature', defaultLang: 'Message language', actingAs: 'Acting as', theme: 'Theme', privacy: 'Privacy mode', lock: 'PIN lock', backupFreqDays: 'Backup reminder (days)', lastBackupDate: 'Last backup', churnDays: 'Ghost alert (days)', templates: 'Message templates', demo: 'Demo data', monthlyCost: 'Monthly costs (for planning)', hallPhone: 'Phone on receipts', hallAddress: 'Address on receipts', receiptNote: 'Receipt footer note', hallLogo: 'Logo on receipts' };
 
 const idOf = (seg) => (typeof seg === 'string' && seg[0] === '#' ? seg.slice(1) : null);
 const words = (k) => String(k).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').toLowerCase();
@@ -29,6 +29,7 @@ export function value(key, v) {
   if (typeof v === 'number') return MONEY.has(key) ? inr(v) : HOUR.has(key) ? hourLabel(v) : String(v);
   if (typeof v === 'string') {
     if (v === '') return 'empty';
+    if (key === 'hallLogo') return 'a picture'; // a picture is stored as text; the History screen should say what it is, not print it
     if (isDate(v)) return fmtDate(v);
     if (isYm(v)) return ymLabel(v);
     if (isStamp(v)) return fmtDate(dstr(new Date(v)));
@@ -220,7 +221,7 @@ export function explain(e, { S = {}, strict = false } = {}) {
 
 /* ---------- what an entry is about: icon and filter groups for the History screen ---------- */
 const OPS = {
-  pay: ['indian-rupee', 'money'], stmt: ['landmark', 'money'], link: ['link-2', 'money'], dismiss: ['circle-slash', 'money'], void: ['ban', 'money'], expense: ['receipt', 'money'], close: ['calculator', 'money'],
+  pay: ['indian-rupee', 'money'], fees: ['coins', 'money'], stmt: ['landmark', 'money'], link: ['link-2', 'money'], dismiss: ['circle-slash', 'money'], void: ['ban', 'money'], expense: ['receipt', 'money'], close: ['calculator', 'money'],
   admit: ['user-plus', 'students'], edit: ['pencil', 'students'], move: ['arrow-right-left', 'students'], leave: ['door-open', 'students'], rejoin: ['rotate-ccw', 'students'], delete: ['trash-2', 'students'], wait: ['clipboard-list', 'students'],
   settings: ['settings', 'hall'], seat: ['armchair', 'hall'], daylog: ['calendar-days', 'hall'], cleaning: ['brush-cleaning', 'hall'], shift: ['clock', 'hall'], reminder: ['bell', 'hall'],
   undo: ['undo-2', 'undo'], redo: ['redo-2', 'undo'],

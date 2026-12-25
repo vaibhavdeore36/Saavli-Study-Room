@@ -89,8 +89,9 @@ let dlgRes = null;
 export function dialog({ title, text = '', ok = 'Confirm', cancel = 'Cancel', danger = false, input = null }) {
   return new Promise((resolve) => {
     dlgRes = resolve;
-    $('#dialogRoot').innerHTML = String(html`<div class="sheet-wrap !z-[70] !items-center" data-act="dlgBackdrop">
-      <form class="sheet !max-w-sm !rounded-2xl" role="alertdialog" aria-modal="true" aria-label="${title}" tabindex="-1" data-form="dlg">
+    // the role sits on the backdrop: a form may not take the alertdialog role (axe: aria-allowed-role), and focus lands inside it either way
+    $('#dialogRoot').innerHTML = String(html`<div class="sheet-wrap !z-[70] !items-center" role="alertdialog" aria-modal="true" aria-label="${title}" data-act="dlgBackdrop">
+      <form class="sheet !max-w-sm !rounded-2xl" tabindex="-1" data-form="dlg">
         <div class="text-base font-extrabold">${title}</div>
         ${text ? html`<p class="mt-1.5 text-sm text-mute">${text}</p>` : ''}
         ${input ? html`<label class="lbl mt-3">${input.label || ''}</label><input name="v" class="field" autofocus value="${input.value || ''}" placeholder="${input.placeholder || ''}" type="${input.type || 'text'}" ${input.required ? raw('required') : ''}>` : ''}
