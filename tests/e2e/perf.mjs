@@ -45,18 +45,27 @@ const run = async (total) => pg.evaluate(async (N) => {
     t['fee change students'] = plan.items.length; const h = undoHandle(); doUndo(h);
     t['fee change undone'] = JSON.stringify(S.students.map((s) => s.feePlan)) === before ? 1 : 0;
   } catch (e) { t['fee change ms'] = 'ERR ' + String(e.message).slice(0, 60); }
+  // a receipt as a PDF: the picture drawn twice as sharp, packed, with the words laid over it (the newest receipt of one student; the first run loads the font)
+  try {
+    const R = await import('./js/views/receipt.js'), st = S.students.find((x) => x.status === 'ACTIVE'), pay = st.payments.filter((x) => !x.voided).at(-1);
+    await R.receiptPdf(st, pay); const ms = []; let bytes = 0;
+    for (let i = 0; i < 3; i++) { const a = performance.now(); const pdf = await R.receiptPdf(st, pay); ms.push(performance.now() - a); bytes = pdf.data.length; }
+    ms.sort((x, y) => x - y); t['receipt pdf ms'] = Math.round(ms[1]); t['receipt pdf bytes'] = bytes;
+  } catch (e) { t['receipt pdf ms'] = 'ERR ' + String(e.message).slice(0, 60); }
   return { students: S.students.length, seats: S.settings.totalSeats, stateMB: +(json.length / 1048576).toFixed(2), heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, ms: t };
 }, total);
 for (const n of [0, 650]) {
   const r = await run(n); const label = `${r.students} students`;
   console.log(`${label} / ${r.seats} seats | state ${r.stateMB} MB | JS heap ${r.heapMB} MB`);
-  for (const [k, v] of Object.entries(r.ms)) if (!['serialize ms', 'payment ms', 'journal entries', 'fee change ms', 'fee change students', 'fee change undone'].includes(k)) check(`${label}: ${k} renders within ${BUDGET_MS} ms`, typeof v === 'number' && v <= BUDGET_MS, String(v));
+  for (const [k, v] of Object.entries(r.ms)) if (!['serialize ms', 'payment ms', 'journal entries', 'fee change ms', 'fee change students', 'fee change undone', 'receipt pdf ms', 'receipt pdf bytes'].includes(k)) check(`${label}: ${k} renders within ${BUDGET_MS} ms`, typeof v === 'number' && v <= BUDGET_MS, String(v));
   check(`${label}: saved state stays under 2 MB`, r.stateMB < 2, `${r.stateMB} MB`);
   check(`${label}: serializing the state takes under 60 ms`, r.ms['serialize ms'] <= 60, `${r.ms['serialize ms']} ms`);
   check(`${label}: recording a payment, journal included, takes under 80 ms (measured ${r.ms['payment ms']} ms)`, typeof r.ms['payment ms'] === 'number' && r.ms['payment ms'] <= 80, String(r.ms['payment ms']));
   check(`${label}: every payment made one journal entry`, r.ms['journal entries'] === 9, String(r.ms['journal entries']));
   check(`${label}: a fee rise for ${r.ms['fee change students']} students, journal included, takes under 400 ms (measured ${r.ms['fee change ms']} ms)`, typeof r.ms['fee change ms'] === 'number' && r.ms['fee change ms'] <= 400, String(r.ms['fee change ms']));
   check(`${label}: one Undo puts every fee schedule back after a fee rise`, r.ms['fee change undone'] === 1, String(r.ms['fee change undone']));
+  check(`${label}: a receipt PDF is made in under 1500 ms (measured ${r.ms['receipt pdf ms']} ms)`, typeof r.ms['receipt pdf ms'] === 'number' && r.ms['receipt pdf ms'] <= 1500, String(r.ms['receipt pdf ms']));
+  check(`${label}: and it is under 1.5 MB (${r.ms['receipt pdf bytes']} bytes)`, typeof r.ms['receipt pdf bytes'] === 'number' && r.ms['receipt pdf bytes'] < 1_500_000, String(r.ms['receipt pdf bytes']));
   await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); });
 }
 summary(errs); await b.close();

@@ -11,7 +11,7 @@ export const MODES = ['UPI', 'Cash', 'Bank', 'Other'];
 export const LANGS = { en: 'English', mr: 'मराठी', hi: 'हिन्दी' };
 
 export const DEFAULT_SETTINGS = () => ({
-  hallName: 'Saavli Study Room', hallLocation: 'Kalyan (W)', regNo: '',
+  hallName: 'Saavli Study Room', hallLocation: 'Kalyan (W)', regNo: '', hallPhone: '', hallAddress: '', receiptNote: '', hallLogo: '',
   totalSeats: 47, openHour: 6, closeHour: 23,
   feeDueDay: 10, defaultMonthlyFee: 600,
   rateCard: { enabled: false, tiers: [{ upTo: 4, fee: 400 }, { upTo: 8, fee: 600 }, { upTo: 12, fee: 800 }, { upTo: 24, fee: 1000 }] },

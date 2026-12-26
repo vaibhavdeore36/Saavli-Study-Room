@@ -80,6 +80,21 @@ This one answers "what if?" with arithmetic the owner can follow, lets them play
 
 The shape to copy for any "what if": **compute (pure) -> let the owner play (writes nothing) -> confirm in words -> apply through one op -> Undo, History and a message for the people affected.**
 
+## A worked example: a file people take away (the receipt PDF)
+
+A screen is for the owner; a file is for someone else, so it has to be right on its own, in a program we do not control (`docs/RECEIPTS.md` explains it for users).
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Words | `js/lib/words.js` | `rupeesInWords`: the amount in the Indian system ("Rupees One Lakh Fifty Thousand Only"). Pure, and tested by reading the words back into the number. |
+| File format | `js/lib/pdf.js` | `buildPdf`: numbers and bytes in, bytes out; one page holding a picture and the same words as invisible text. No DOM, no clock, no random numbers, so the same input is always the same file. |
+| Drawing | `js/views/receipt.js` | `renderReceipt` draws the receipt once on a canvas. The image share (scale 1), the PDF (scale 2), the Settings preview and the sample all use it, so they cannot disagree. It measures on a scratch canvas first, because the height depends on the text, and can record every word it draws for the PDF's hidden layer. |
+| Screen | `js/views/letterhead.js` | Settings with a live preview from the real renderer, fed the unsaved form values (`over`), and the logo reader that keeps the stored picture small. |
+| Settings | `js/store.js`, `js/core/explain.js` | Four new fields with empty defaults, which `store.js` merges into data saved by an older version, so no upgrade step is needed. History words them ("a picture" for the logo). |
+| Tests | `tests/words.test.mjs`, `tests/pdf.test.mjs`, `tests/e2e/receipt.mjs` | Our own decoder reads the picture back, and independent programs (`qpdf`, poppler) read the file, when installed. |
+
+The shape to copy for any file the hall hands out: **draw it once, in one function -> write the bytes with pure code -> check them with somebody else's tool.**
+
 ## Data formats and upgrades
 
 The stored data carries a format number, `schema` (`SCHEMA` in `store.js`, currently 13, the first). `core/migrations.js` holds the steps that turn format N into N + 1:
@@ -98,6 +113,7 @@ The stored data carries a format number, `schema` (`SCHEMA` in `store.js`, curre
 
 - Money moves only through ops in `ops.js`, so it is always audit-logged, journaled and undoable.
 - Receipts are numbered once and never reused, even after an undo. Voided receipts stay.
+- Anything the hall hands out (a receipt image, a receipt PDF, a printed report) is drawn by one function, so two forms of the same thing cannot say different things. A voided receipt is never shown as paid.
 - Features add their own records and fields; they never rewrite another feature's.
 - A new view of existing money (aging, forecasts, reports) is computed from the engine's rules and must agree with the Fees tab to the rupee; it stores nothing of its own.
 - Anything read from outside (a statement, a file) is a **proposal** until the owner accepts it, and only the fields a receipt needs are kept, never the source.

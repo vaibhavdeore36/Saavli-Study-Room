@@ -48,6 +48,20 @@ for (const dark of [false, true]) {
     if (steps === 'DONE') { await pg.click('[data-act=labUndo]'); await pg.waitForTimeout(200); }
     await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); }); await pg.waitForTimeout(200);
   }
+  // "Receipts and letterhead": as it first opens, and filled in (a logo, a phone number, an address and a footer note typed)
+  for (const [name, filled] of [['first opened', false], ['with a logo and text typed', true]]) {
+    await pg.evaluate(async () => { const { actions } = await import('./js/ui.js'); actions.setReceipt({}); });
+    await pg.waitForSelector('#rcPreview');
+    if (filled) {
+      await pg.fill('input[name=hallPhone]', '98200 12345'); await pg.fill('textarea[name=hallAddress]', 'Shop 4, Station Road, Kalyan (W)'); await pg.fill('textarea[name=receiptNote]', 'Fees once paid are not refundable.');
+      const png = await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 240; c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#7c2d12'; x.fillRect(0, 0, 240, 160); x.fillStyle = '#fde68a'; x.font = '800 96px sans-serif'; x.fillText('SSR', 40, 112); return c.toDataURL('image/png').split(',')[1]; });
+      await pg.setInputFiles('#rcFile', { name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+      await pg.waitForSelector('#rcLogoBox img');
+    }
+    await pg.waitForTimeout(700);
+    const v = await scan(); check(`receipts and letterhead: ${name} (${theme}) has no accessibility violations`, v.length === 0, v.join(' | '));
+    await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); }); await pg.waitForTimeout(200);
+  }
   for (const [name, action, arg] of SHEETS) {
     await pg.evaluate(async ([a, x]) => { const { actions } = await import('./js/ui.js'); const { S } = await import('./js/store.js'); actions[a](x === 'FIRST' ? { id: S.students.find((s) => s.status === 'ACTIVE').id } : x); }, [action, arg]);
     await pg.waitForTimeout(450);

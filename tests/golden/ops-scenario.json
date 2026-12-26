@@ -406,8 +406,11 @@
    "defaultMonthlyFee": 600,
    "demo": false,
    "feeDueDay": 10,
+   "hallAddress": "",
    "hallLocation": "Kalyan (W)",
+   "hallLogo": "",
    "hallName": "Test Hall",
+   "hallPhone": "",
    "lastBackupDate": "",
    "lock": null,
    "openHour": 6,
@@ -433,6 +436,7 @@
      }
     ]
    },
+   "receiptNote": "",
    "receiptSeq": 5,
    "regNo": "",
    "templates": {},

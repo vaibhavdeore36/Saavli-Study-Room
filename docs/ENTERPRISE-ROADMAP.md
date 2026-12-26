@@ -1,7 +1,23 @@
 # Saavli Study Room: enterprise roadmap
 
-Status: **draft for discussion**. Written on 2026-12-19 after a full review of the app at commit `72e3504`.
-Nothing under "Backlog" is built yet unless it says *exists*.
+Status: **in progress**. Written on 2026-12-19 after a full review of the app at commit `72e3504`; the Progress table says what has been built since.
+Nothing under "Backlog" is built unless the Progress table lists it or the item says *exists*.
+
+## Progress
+
+Decisions taken: Saavli only; on-device first (no sync yet, see section 3); priorities Money, then Automation and insight, then Student experience; strictly free, no card; **rebuild the core first**, money first. Last updated 2026-12-26.
+
+| Backlog item | What was built | Commit |
+| --- | --- | --- |
+| E1, E2 | GitHub Actions on every push (build, unit tests, golden master, browser flows, accessibility, speed) and the flows moved into the repo | `d01e9fe` |
+| A2 | Tamper-evident change journal, multi-step Undo and Redo, the History screen in plain words, daily checkpoints, the ledger seal on receipts and backups (`docs/JOURNAL.md`) | `5a6768c`, `6daa2a4`, `b2aaa20`, `8f35808` |
+| (platform) | Feature registry, versioned data upgrades and a write-stop for newer data (`docs/ARCHITECTURE.md`) | `2daf02f` |
+| B2 | Money outlook: overdue aging, collection habits, next-month forecast | `9501212` |
+| B1 | Match a bank statement: read it, find who paid, record or link with one Undo (`docs/STATEMENTS.md`) | `53341a2` |
+| B3 | Price lab: a rise or a cut tried first, who can leave, break-even, applied in one step (`docs/PRICE-LAB.md`) | `0e5b71c` |
+| B5 | Receipts on the hall's letterhead (logo, address, phone, footer note), the amount in words, and as a searchable PDF (`docs/RECEIPTS.md`) | this commit |
+
+The Money step of section 4 (B1, B2, B3, B5) is now complete. Next in that order: Automation and insight (C1 to C3), then Student experience (D1, D2, D4), then Trust (E3, E4, E5). B4 and B6 are not in the order and wait for a decision.
 
 ## 1. Review: where the app stands
 

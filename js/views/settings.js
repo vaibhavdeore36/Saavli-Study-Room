@@ -21,6 +21,7 @@ function hub() {
     <div class="card divide-y divide-line p-1">
       ${row('house', 'Hall and fees', `${s.totalSeats} seats · ${hourLabel(s.openHour)} to ${hourLabel(s.closeHour)} · fee due by the ${ord(s.feeDueDay)}`, 'setHall')}
       ${row('indian-rupee', 'UPI, messages and language', s.upiId ? `${s.upiId} · messages in ${LANGS[s.defaultLang]}` : 'Add your UPI ID to show a payment QR', 'setPay')}
+      ${row('file-text', 'Receipts and letterhead', [s.hallLogo ? 'Logo' : '', s.hallPhone, s.hallAddress ? 'address' : '', s.receiptNote ? 'footer note' : ''].filter(Boolean).join(' · ') || 'Add your logo, phone and address to every receipt', 'setReceipt')}
       ${row('coins', 'Rate card', s.rateCard.enabled ? 'On: the fee follows the hours per day' : 'Off: every student gets the default fee', 'setRates')}
       ${row('brush-cleaning', 'Cleaning and expense lists', `${S.cleanerServices.length} services · ${S.expenseCategories.length} categories`, 'setLists')}
       ${row('users', 'Team', `${s.admins.join(', ')}`, 'setTeam')}

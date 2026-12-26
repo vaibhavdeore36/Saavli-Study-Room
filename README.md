@@ -47,7 +47,9 @@ Your data lives **in each browser**, under the web address it was opened at. A n
 
 **Seats that fill themselves.** The finder suggests the snuggest seat for any timing and can split a request across two seats. **Repack** tidies the hall so whole seats become free, moving only seat numbers, never someone's hours, and never a pinned student. Waitlist matches are offered the moment a seat frees up.
 
-**Money you can trust.** Fees are allocated oldest month first, part payments are tracked per month, advances are counted, and a month only becomes an arrear after your due day. Receipts are numbered, can be voided but never deleted, and share as an image. Collecting shows a **UPI QR with the exact amount**. The daily **cash close** compares the cash that should be in the drawer with what you count.
+**Money you can trust.** Fees are allocated oldest month first, part payments are tracked per month, advances are counted, and a month only becomes an arrear after your due day. Receipts are numbered, can be voided but never deleted, and share as an image or a PDF. Collecting shows a **UPI QR with the exact amount**. The daily **cash close** compares the cash that should be in the drawer with what you count.
+
+**Receipts on your letterhead.** Settings, then **Receipts and letterhead**, puts the hall's logo, address, phone number and a footer note on every receipt, with a live preview that changes as you type and saves nothing until you press Save. A receipt shows the amount in figures and **in words** ("Rupees One Thousand Two Hundred Fifty Only"), the bank reference (UTR) and who paid. It shares as an image or as a **PDF**: one A5 page, sharp enough to print, whose words can be searched, selected and copied (a bank reference, a name in Marathi) even though the page looks exactly like the picture. See `docs/RECEIPTS.md`.
 
 **See the money coming.** **Money outlook** (Fees tab, Today, or search) shows how old the overdue money is (1 to 30, 31 to 60, 61 to 90 and over 90 days), who owes it, with one tap to collect or remind, and a CSV or a copyable summary. It shows how well fees are collected (paid on time, paid late, still unpaid, month by month; who usually pays late) and what next month should bring: a cautious and a likely figure, worked out from how each student has actually paid and how much overdue money usually comes back within a month. Today flags money that is more than 60 days overdue. The overdue total always equals the arrears on the Fees tab; a test checks it to the rupee.
 
@@ -75,14 +77,14 @@ Dates no longer shift by a day in India (UTC bug). The Due Day setting now does 
 
 ```
 npm install        # dev tools only: Tailwind, Chart.js, QR, icons, font
-npm test           # unit tests: fees, V3 migration, change journal, undo, upgrades, money outlook, bank statements, price lab (Node 20+)
+npm test           # unit tests: fees, V3 migration, change journal, undo, upgrades, money outlook, bank statements, price lab, receipts and PDF (Node 20+)
 npm run build      # recompiles the CSS and writes sw.js with a fresh version
 npm start          # serves the folder
 ```
 
 Run `npm run build` after changing anything under `js/`, `css/` or `index.html`, so every installed copy picks up the change. `npm run build:icons-png` and `npm run build:screenshots` need Playwright (`npm i -D playwright`).
 
-Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every change, audit-logged and undoable), `js/store.js` (IndexedDB, snapshots, tab sync, undo), `js/core/*` (change journal: hashing, patches, verification, plain-language explanations; the plug-in registry; versioned data upgrades), `js/lib/*` (pure calculations: money outlook, reading and matching bank statements, price changes and break-even), `js/views/*` (one file per screen). There is no framework or bundler. `docs/ARCHITECTURE.md` explains how to add a feature and how data formats are upgraded; `docs/JOURNAL.md` explains the journal; `docs/STATEMENTS.md` explains statement matching; `docs/PRICE-LAB.md` explains the price lab.
+Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every change, audit-logged and undoable), `js/store.js` (IndexedDB, snapshots, tab sync, undo), `js/core/*` (change journal: hashing, patches, verification, plain-language explanations; the plug-in registry; versioned data upgrades), `js/lib/*` (pure calculations: money outlook, reading and matching bank statements, price changes and break-even, the PDF writer, amounts in words), `js/views/*` (one file per screen). There is no framework or bundler. `docs/ARCHITECTURE.md` explains how to add a feature and how data formats are upgraded; `docs/JOURNAL.md` explains the journal; `docs/STATEMENTS.md` explains statement matching; `docs/PRICE-LAB.md` explains the price lab; `docs/RECEIPTS.md` explains receipts, the letterhead and the PDF.
 
 ## Honest limits
 
@@ -94,11 +96,12 @@ Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every chan
 - The next-month figure is an **estimate**, not a promise: it learns from the last 6 months of payments, says how much history it rests on, and gives no number until a month has finished. It cannot know about students who have not joined yet or who are about to leave.
 - The history check is **tamper-evident, not tamper-proof**. It finds a changed amount, a deleted payment or a rewritten entry made behind the app's back, but it cannot stop someone who can run code in the browser and rewrites the data and the history together. The seals on receipts and in backups are what such a rewrite cannot match.
 - "Who made this change" is only as reliable as the **acting as** selector; it is not a login. Attendance marks are not part of the history, and backups carry the seal, not the history itself.
+- A receipt PDF is a picture of the receipt with its words laid over it invisibly: it can be searched and copied but not edited, and it has no digital signature (the printed ledger seal vouches for the hall's records, not for the paper).
 
 ## Testing
 
 - `npm test` runs the unit tests and the **golden master**: a scripted month of hall operations (admissions, payments, voids, seat moves, leaving, undo) whose exact result is stored in `tests/golden/ops-scenario.json`. If a change alters a single rupee or field, this test fails. After an intended change, regenerate it with `GOLDEN_UPDATE=1 node --test tests/golden.test.mjs` and review the difference.
-- `npm run test:e2e` runs the browser flows in `tests/e2e`: every screen in light and dark, offline use, hosting from a sub-folder, accessibility, speed with 650 students, backup and restore. It needs Playwright with Chromium and axe-core: `npm i --no-save playwright axe-core && npx playwright install chromium`. Run a single flow with `npm run test:e2e -- fees`.
+- `npm run test:e2e` runs the browser flows in `tests/e2e`: every screen in light and dark, offline use, hosting from a sub-folder, accessibility, speed with 650 students, backup and restore. It needs Playwright with Chromium and axe-core: `npm i --no-save playwright axe-core && npx playwright install chromium`. Run a single flow with `npm run test:e2e -- fees`. The flows that make PDFs (receipts, print) also read them back with `qpdf` and poppler's `pdftotext` and `pdfinfo` when those are installed (`sudo apt install qpdf poppler-utils`); without them those checks are skipped.
 - GitHub runs both on every push (`.github/workflows/ci.yml`) and also checks that the committed `css/styles.css`, `sw.js` and `js/version.js` match `npm run build`.
 
 ## Roadmap
