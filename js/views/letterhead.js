@@ -7,17 +7,16 @@ import { ic, register, actions, forms, inputs, openSheet, sheetHead, field, toas
 import { registry } from '../core/registry.js';
 import { saveSettings } from '../ops.js';
 import { renderReceipt, receiptPdf, sampleReceipt, loadImage } from './receipt.js';
+import { LIMITS, cleanLetterhead } from '../lib/letterhead.js';
 
-const MAX_LOGO = 90_000; // characters of the picture's data address; about 65 KB, so the saved data and every backup stay light
 let logo = null; // null = keep the saved logo, '' = removed, otherwise a new picture (a data address); not saved until Save
 const current = () => (logo === null ? S.settings.hallLogo || '' : logo);
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 
 /** What the form says now, cleaned up the way Save keeps it. */
 function typed(f) {
-  const d = f ? readForm(f) : {}, one = (t, n) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);
-  const address = String(d.hallAddress ?? S.settings.hallAddress ?? '').split(/\n+/).map((x) => x.replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim()).filter(Boolean).join(', ').slice(0, 160);
-  return { hallPhone: one(d.hallPhone ?? S.settings.hallPhone, 40), hallAddress: address, receiptNote: one(d.receiptNote ?? S.settings.receiptNote, 160), hallLogo: current() };
+  const d = f ? readForm(f) : {};
+  return cleanLetterhead({ hallPhone: d.hallPhone ?? S.settings.hallPhone, hallAddress: d.hallAddress ?? S.settings.hallAddress, receiptNote: d.receiptNote ?? S.settings.receiptNote, hallLogo: current() });
 }
 
 function sheet() {
@@ -26,9 +25,9 @@ function sheet() {
     <figure class="m-0 rounded-2xl border border-line bg-card2 p-3"><img id="rcPreview" src="${BLANK}" alt="Preview of a receipt with your letterhead and a made-up student" class="mx-auto block w-full max-w-[360px] rounded-lg bg-white shadow" style="aspect-ratio: 840 / 1100">
       <figcaption class="muted mt-2 text-center">A made-up student, to show how a receipt will look. Nothing here is saved until you press Save.</figcaption></figure>
     <form data-form="setReceipt" data-input="rcLive" class="mt-4 space-y-3" novalidate>
-      ${field('Phone on receipts', html`<input name="hallPhone" class="field" value="${s.hallPhone || ''}" inputmode="tel" maxlength="40" autocomplete="off" placeholder="For example 98200 12345">`, 'Optional')}
-      ${field('Address', html`<textarea name="hallAddress" class="field" rows="2" maxlength="200" placeholder="Shop 4, Station Road, Kalyan (W) 421301">${s.hallAddress || ''}</textarea>`, 'Optional. Printed under the hall name.')}
-      ${field('Footer note', html`<textarea name="receiptNote" class="field" rows="2" maxlength="200" placeholder="Fees once paid are not refundable.">${s.receiptNote || ''}</textarea>`, 'Optional. Printed at the bottom of every receipt.')}
+      ${field('Phone on receipts', html`<input name="hallPhone" class="field" value="${s.hallPhone || ''}" inputmode="tel" maxlength="${LIMITS.phone}" autocomplete="off" placeholder="For example 98200 12345">`, 'Optional')}
+      ${field('Address', html`<textarea name="hallAddress" class="field" rows="2" maxlength="${LIMITS.address}" placeholder="Shop 4, Station Road, Kalyan (W) 421301">${s.hallAddress || ''}</textarea>`, 'Optional. Printed under the hall name.')}
+      ${field('Footer note', html`<textarea name="receiptNote" class="field" rows="2" maxlength="${LIMITS.note}" placeholder="Fees once paid are not refundable.">${s.receiptNote || ''}</textarea>`, 'Optional. Printed at the bottom of every receipt.')}
       <div><span class="lbl">Logo</span><div id="rcLogoBox">${logoBox()}</div></div>
       <input type="file" id="rcFile" accept="image/*" class="hidden" data-change="rcLogo" aria-label="Choose a logo picture" tabindex="-1">
       <button class="btn btn-p btn-block">Save</button>
@@ -64,7 +63,7 @@ async function readLogo(file) {
     const nw = img.naturalWidth || 240, nh = img.naturalHeight || 240;
     for (const side of [240, 160, 96]) {
       const k = Math.min(1, side / Math.max(nw, nh)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(nw * k)); cv.height = Math.max(1, Math.round(nh * k));
-      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); const out = cv.toDataURL('image/png'); if (out.length <= MAX_LOGO) return out;
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); const out = cv.toDataURL('image/png'); if (out.length <= LIMITS.logo) return out;
     }
     throw new Error('That picture is too detailed for a logo. Try a simpler one.');
   } finally { URL.revokeObjectURL(url); }

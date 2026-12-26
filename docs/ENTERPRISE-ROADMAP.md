@@ -15,7 +15,7 @@ Decisions taken: Saavli only; on-device first (no sync yet, see section 3); prio
 | B2 | Money outlook: overdue aging, collection habits, next-month forecast | `9501212` |
 | B1 | Match a bank statement: read it, find who paid, record or link with one Undo (`docs/STATEMENTS.md`) | `53341a2` |
 | B3 | Price lab: a rise or a cut tried first, who can leave, break-even, applied in one step (`docs/PRICE-LAB.md`) | `0e5b71c` |
-| B5 | Receipts on the hall's letterhead (logo, address, phone, footer note), the amount in words, and as a searchable PDF (`docs/RECEIPTS.md`) | this commit |
+| B5 | Receipts on the hall's letterhead (logo, address, phone, footer note), the amount in words, and as a searchable PDF (`docs/RECEIPTS.md`) | `db562a0` |
 
 The Money step of section 4 (B1, B2, B3, B5) is now complete. Next in that order: Automation and insight (C1 to C3), then Student experience (D1, D2, D4), then Trust (E3, E4, E5). B4 and B6 are not in the order and wait for a decision.
 

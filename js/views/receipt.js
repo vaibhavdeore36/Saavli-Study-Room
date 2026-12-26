@@ -26,6 +26,8 @@ const P = 48, LABEL_W = 330, F = '"Inter Variable", system-ui, sans-serif', MONO
 const px = (font) => Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] || 20);
 const same = (a, b) => String(a || '').toLowerCase().replace(/\s+/g, ' ').trim() === String(b || '').toLowerCase().replace(/\s+/g, ' ').trim();
 export const loadImage = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+/** A rounded box path, or a square one where the browser cannot draw rounded corners (Safari before 16): the receipt is still made. */
+const roundBox = (c, x, y, w, h, r) => (typeof c.roundRect === 'function' ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h));
 
 /** A made-up student and payment, to show what a receipt looks like before there is a real one (the Settings preview). Nothing here is saved. */
 export function sampleReceipt() {
@@ -73,7 +75,7 @@ export async function renderReceipt(s, p, { scale = 1, over = null, record = nul
     const g = c.createLinearGradient(0, 0, W, band); g.addColorStop(0, '#f7ae2b'); g.addColorStop(1, '#a8480a'); c.fillStyle = g; c.fillRect(0, 0, W, band);
     c.fillStyle = '#fff'; for (const [t, font, yy, a] of head) { c.font = font; c.globalAlpha = a; text(t, tx, yy); } c.globalAlpha = 1;
     if (logo) { // on a white tile so any logo, light or dark, can be read
-      const ly = (band - 112) / 2; c.fillStyle = '#fff'; c.beginPath(); c.roundRect(P, ly, 112, 112, 20); c.fill();
+      const ly = (band - 112) / 2; c.fillStyle = '#fff'; c.beginPath(); roundBox(c, P, ly, 112, 112, 20); c.fill();
       const nw = logo.naturalWidth || 92, nh = logo.naturalHeight || 92, k = Math.min(92 / nw, 92 / nh), w = nw * k, h = nh * k; c.drawImage(logo, P + (112 - w) / 2, ly + (112 - h) / 2, w, h);
     }
 
@@ -94,7 +96,7 @@ export async function renderReceipt(s, p, { scale = 1, over = null, record = nul
 
     // the amount, in figures and in words
     y += 10; const wl = words ? wrap(`600 20px ${F}`, words, W - 2 * P - 56) : [], boxH = 150 + (wl.length ? 12 + wl.length * 28 : 0);
-    c.fillStyle = '#ecfdf5'; c.strokeStyle = '#a7f3d0'; c.lineWidth = 2; c.beginPath(); c.roundRect(P, y, W - 2 * P, boxH, 22); c.fill(); c.stroke();
+    c.fillStyle = '#ecfdf5'; c.strokeStyle = '#a7f3d0'; c.lineWidth = 2; c.beginPath(); roundBox(c, P, y, W - 2 * P, boxH, 22); c.fill(); c.stroke();
     c.fillStyle = '#065f46'; c.font = `600 22px ${F}`; text(p.voided ? 'Amount (cancelled)' : 'Amount received', P + 28, y + 46); c.font = `800 68px ${F}`; text(inr(p.amount), P + 28, y + 118);
     c.font = `600 20px ${F}`; wl.forEach((l, i) => text(l, P + 28, y + 118 + 36 + i * 28));
     y += boxH + 44;
@@ -120,8 +122,12 @@ export async function renderReceipt(s, p, { scale = 1, over = null, record = nul
 const find = (sid, pid) => { const s = studentById(sid) || S.students.find((x) => x.id === sid), p = s && s.payments.find((x) => x.id === pid); return p ? [s, p] : null; };
 
 export async function shareReceipt(sid, pid) {
-  const hit = find(sid, pid); if (!hit) return; const [s, p] = hit;
-  const cv = await renderReceipt(s, p), blob = await new Promise((r) => cv.toBlob(r, 'image/png')), file = new File([blob], `Receipt-${p.receiptNo}.png`, { type: 'image/png' });
+  const hit = find(sid, pid); if (!hit) return; const [s, p] = hit; let file;
+  try {
+    const cv = await renderReceipt(s, p), blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('no picture');
+    file = new File([blob], `Receipt-${p.receiptNo}.png`, { type: 'image/png' });
+  } catch { return toast('This device could not make the receipt image. Send the receipt as a WhatsApp text instead.', { type: 'bad', ms: 5000 }); }
   const res = await shareOrDownload(file, { title: `Receipt ${p.receiptNo}`, text: `Fee receipt ${p.receiptNo} for ${s.name}: ${inr(p.amount)}` });
   if (res === 'downloaded') toast('Receipt image saved. Attach it in WhatsApp or print it.', { type: 'info' });
 }
@@ -150,7 +156,7 @@ export async function receiptPdf(s, p, { over = null, sample = false } = {}) {
 }
 export async function shareReceiptPdf(sid, pid) {
   const hit = find(sid, pid); if (!hit) return; const [s, p] = hit; let pdf;
-  try { pdf = await receiptPdf(s, p); } catch { return toast('This device could not make the PDF. Share the receipt image instead.', { type: 'bad', ms: 5000 }); }
+  try { pdf = await receiptPdf(s, p); } catch { return toast('This device could not make the PDF. Try the receipt image or the WhatsApp text instead.', { type: 'bad', ms: 5000 }); }
   const file = new File([pdf.data], pdf.name, { type: 'application/pdf' });
   const res = await shareOrDownload(file, { title: `Receipt ${p.receiptNo}`, text: `Fee receipt ${p.receiptNo} for ${s.name}: ${inr(p.amount)}` });
   if (res === 'downloaded') toast('Receipt PDF saved. Attach it in WhatsApp or print it.', { type: 'info' });

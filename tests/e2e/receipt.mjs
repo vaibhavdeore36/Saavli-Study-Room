@@ -18,7 +18,7 @@ const pdfinfo = (path) => spawnSync('pdfinfo', [path], { encoding: 'utf8' }).std
 const qpdfOk = (path) => { const r = spawnSync('qpdf', ['--check', path], { encoding: 'utf8' }); return r.status === 0 && /No syntax or stream encoding errors/.test(r.stdout); };
 const toastText = () => pg.locator('#toastRoot').innerText();
 const clearToasts = () => ev(() => { document.querySelector('#toastRoot').innerHTML = ''; });
-const grab = async (name, click) => { const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 15000 }).catch(() => null), click()]); if (!dl) return null; const path = `${SP}/${name}`; await dl.saveAs(path); return { path, file: dl.suggestedFilename() }; };
+const grab = async (name, click, ms = 15000) => { const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: ms }).catch(() => null), click()]); if (!dl) return null; const path = `${SP}/${name}`; await dl.saveAs(path); return { path, file: dl.suggestedFilename() }; };
 const preview = () => ev(() => document.getElementById('rcPreview').src);
 const previewReady = () => pg.waitForFunction(() => { const i = document.getElementById('rcPreview'); return i && i.src.startsWith('data:image/png') && i.naturalWidth === 840; }, null, { timeout: 8000 });
 const changed = (was) => pg.waitForFunction((w) => document.getElementById('rcPreview').src !== w, was, { timeout: 8000 });
@@ -153,6 +153,27 @@ if (PDF_TOOLS) {
   check('a voided receipt says "Amount (cancelled)" and has no amount in words', qpdfOk(vPath) && v.includes('Amount (cancelled)') && !/Rupees .* Only/.test(v), v.slice(0, 400));
   check('a hall with no letterhead details gets a plain receipt: no phone, no address, no note, but the amount in words', qpdfOk(bPath) && !/Phone/.test(bare) && !bare.includes(addr) && !bare.includes(note) && /Rupees One Thousand Two Hundred Fifty Only/.test(bare), bare.slice(0, 400));
 }
+
+// 11 a browser that cannot draw rounded corners still makes the receipt; a browser that cannot make the picture says so instead of doing nothing
+await ev(() => { window.__keep = { rr: CanvasRenderingContext2D.prototype.roundRect, blob: HTMLCanvasElement.prototype.toBlob, data: CanvasRenderingContext2D.prototype.getImageData }; CanvasRenderingContext2D.prototype.roundRect = undefined; });
+const squared = await ev(async ({ sid, pid }) => { const R = await import('./js/views/receipt.js'), { S } = await import('./js/store.js'), s = S.students.find((x) => x.id === sid), cv = await R.renderReceipt(s, s.payments.find((x) => x.id === pid)); return [cv.width, cv.height]; }, rec);
+check('without rounded-corner support (older iPhones) the receipt is still drawn, 840 px wide', squared[0] === 840 && squared[1] > 600, squared.join('x'));
+await ev(() => { CanvasRenderingContext2D.prototype.roundRect = window.__keep.rr; });
+await ev(async (r) => { const { actions } = await import('./js/ui.js'); actions.openStudent({ id: r.sid }); }, rec);
+const shareBtn2 = pg.locator(`#sheetRoot [data-act=receiptShare][aria-label="Share receipt"][data-pid="${rec.pid}"]`); await shareBtn2.waitFor();
+await clearToasts(); await ev(() => { HTMLCanvasElement.prototype.toBlob = function (cb) { cb(null); }; });
+const none1 = await grab('rc-none.png', () => shareBtn2.click(), 2500);
+await pg.waitForFunction(() => /could not make the receipt image/.test(document.querySelector('#toastRoot').innerText), null, { timeout: 5000 }).catch(() => {});
+check('when the picture cannot be made, the image button says so and saves nothing', none1 === null && /could not make the receipt image/.test(await toastText()), `${none1 && none1.file} | ${await toastText()}`);
+await ev(() => { HTMLCanvasElement.prototype.toBlob = window.__keep.blob; });
+await clearToasts(); await ev(() => { CanvasRenderingContext2D.prototype.getImageData = function () { throw new Error('no pixels'); }; });
+const none2 = await grab('rc-none.pdf', () => pg.locator(`#sheetRoot [data-act=receiptPdf][data-pid="${rec.pid}"]`).click(), 2500);
+await pg.waitForFunction(() => /could not make the PDF/.test(document.querySelector('#toastRoot').innerText), null, { timeout: 5000 }).catch(() => {});
+check('when the PDF cannot be made, the PDF button says so and saves nothing', none2 === null && /could not make the PDF/.test(await toastText()), `${none2 && none2.file} | ${await toastText()}`);
+await ev(() => { CanvasRenderingContext2D.prototype.getImageData = window.__keep.data; });
+const again = await grab('rc-again.png', () => shareBtn2.click());
+check('and both work again as soon as the browser can', !!again && again.file === `Receipt-${rec.no}.png`, again ? again.file : 'no download');
+await closeAll();
 
 // 10 sizes, and the search palette
 for (const [w, h] of [[320, 700], [1100, 800]]) {

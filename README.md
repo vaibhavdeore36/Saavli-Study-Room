@@ -84,7 +84,7 @@ npm start          # serves the folder
 
 Run `npm run build` after changing anything under `js/`, `css/` or `index.html`, so every installed copy picks up the change. `npm run build:icons-png` and `npm run build:screenshots` need Playwright (`npm i -D playwright`).
 
-Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every change, audit-logged and undoable), `js/store.js` (IndexedDB, snapshots, tab sync, undo), `js/core/*` (change journal: hashing, patches, verification, plain-language explanations; the plug-in registry; versioned data upgrades), `js/lib/*` (pure calculations: money outlook, reading and matching bank statements, price changes and break-even, the PDF writer, amounts in words), `js/views/*` (one file per screen). There is no framework or bundler. `docs/ARCHITECTURE.md` explains how to add a feature and how data formats are upgraded; `docs/JOURNAL.md` explains the journal; `docs/STATEMENTS.md` explains statement matching; `docs/PRICE-LAB.md` explains the price lab; `docs/RECEIPTS.md` explains receipts, the letterhead and the PDF.
+Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every change, audit-logged and undoable), `js/store.js` (IndexedDB, snapshots, tab sync, undo), `js/core/*` (change journal: hashing, patches, verification, plain-language explanations; the plug-in registry; versioned data upgrades), `js/lib/*` (pure calculations: money outlook, reading and matching bank statements, price changes and break-even, the PDF writer, amounts in words, letterhead rules), `js/views/*` (one file per screen). There is no framework or bundler. `docs/ARCHITECTURE.md` explains how to add a feature and how data formats are upgraded; `docs/JOURNAL.md` explains the journal; `docs/STATEMENTS.md` explains statement matching; `docs/PRICE-LAB.md` explains the price lab; `docs/RECEIPTS.md` explains receipts, the letterhead and the PDF.
 
 ## Honest limits
 
@@ -97,6 +97,7 @@ Layout: `js/engine.js` (seats and fees, pure functions), `js/ops.js` (every chan
 - The history check is **tamper-evident, not tamper-proof**. It finds a changed amount, a deleted payment or a rewritten entry made behind the app's back, but it cannot stop someone who can run code in the browser and rewrites the data and the history together. The seals on receipts and in backups are what such a rewrite cannot match.
 - "Who made this change" is only as reliable as the **acting as** selector; it is not a login. Attendance marks are not part of the history, and backups carry the seal, not the history itself.
 - A receipt PDF is a picture of the receipt with its words laid over it invisibly: it can be searched and copied but not edited, and it has no digital signature (the printed ledger seal vouches for the hall's records, not for the paper).
+- The automatic checks on GitHub run in Chromium only (Chrome, Edge, Chrome on Android). Safari on iPhone and Firefox have not been tested. Where a browser cannot draw rounded corners (Safari before 16) receipts get square ones; where it cannot draw the receipt at all, the share button says so.
 
 ## Testing
 
