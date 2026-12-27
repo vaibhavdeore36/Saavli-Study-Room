@@ -85,6 +85,7 @@ export async function renderReceipt(s, p, { scale = 1, over = null, record = nul
 
     // what was paid, by whom, for what
     const rows = [['Student', s.name], ['Seat and time', s.slots.map((x) => `#${x.seat}  ${rangeLabel(x.start, x.end)}`).join('   ')], ['Fee for', ymRunsLabel(p.months)], ['Paid on', `${fmtDate(p.date)}  ·  ${p.mode}`]];
+    if (p.discount > 0) rows.push(['Full fee', inr(p.amount + p.discount)], ['Discount', `${inr(p.discount)} off  ·  ${p.discNote || 'Advance payment'}`]); // the months were settled at the full fee for less cash
     if (p.ref) rows.push([isUtr(p.ref) ? 'UTR' : 'Reference', p.ref]);
     if (p.payer && !same(p.payer, s.name)) rows.push(['Paid by', p.payer]);
     if (p.note) rows.push(['Note', p.note]);

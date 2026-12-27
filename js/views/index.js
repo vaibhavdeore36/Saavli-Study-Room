@@ -15,6 +15,7 @@ import './outlook.js';
 import './match.js';
 import './lab.js';
 import './letterhead.js';
+import './feerules.js';
 import './prefs.js';
 import { openSettings } from './settings.js';
 import { openOnboarding } from './onboard.js';

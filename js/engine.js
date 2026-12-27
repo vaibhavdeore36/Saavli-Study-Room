@@ -121,6 +121,11 @@ export function paidMap(s) {
   for (const p of s.payments) { if (p.voided) continue; for (const [ym, a] of Object.entries(p.alloc || {})) m[ym] = (m[ym] || 0) + a; }
   return m;
 }
+/** Rupees of advance discount given on a student's live payments: the months were settled at the full fee, with this much less in cash. */
+const pos = (v) => (Number.isFinite(v) && v > 0 ? v : 0); // a hand-edited backup may hold anything: only a positive number counts
+export const discountTotal = (s) => sum(s.payments.filter((p) => !p.voided), (p) => pos(p.discount));
+/** What a payment earns for month `ym` in the accrual view: what it settles there at the full fee, less the discount given for that month. */
+export const earnedIn = (p, ym) => (p.voided ? 0 : Math.max(0, pos(p.alloc && p.alloc[ym]) - pos(p.discBy && p.discBy[ym])));
 export function spellMonths(s, upTo = curYm()) {
   const set = new Set();
   for (const sp of s.spells) {
@@ -158,7 +163,7 @@ export function feeSummary(s) {
   const res = {
     status, rows, arrears, dueSoon, arrearsAmt: sum(arrears, (r) => r.bal), dueAmt: sum(dueSoon, (r) => r.bal),
     arrearMonths: arrears.map((r) => r.ym), advance: adv, paidTill: adv > 0 ? ymAdd(nowYm, adv) : (cur && cur.bal === 0 ? nowYm : null),
-    totalPaid: sum(Object.values(paid)), curMonth: cur || null, fee: feeFor(s, nowYm), paid,
+    totalPaid: sum(Object.values(paid)) - discountTotal(s), curMonth: cur || null, fee: feeFor(s, nowYm), paid,
   };
   I.fees.set(s.id, res); return res;
 }

@@ -5,6 +5,7 @@ import { Ledger, GENESIS, jkey, J_LO, J_HI, verifyChain, verifyDeep } from './co
 import { applyPatch, invert } from './core/diff.js';
 import { upgrade, inspect, MIGRATIONS } from './core/migrations.js';
 import { cleanLetterhead } from './lib/letterhead.js';
+import { cleanTiers } from './lib/feerules.js';
 
 export const SCHEMA = 13;
 export const EXAMS = ['UPSC', 'CA', 'MPSC', 'NEET/JEE/11th 12th', 'MBA', 'Law', 'SSC Exam', 'Railway Exam', 'PG', 'UG', '10th Standard', 'School', 'Other'];
@@ -12,7 +13,7 @@ export const MODES = ['UPI', 'Cash', 'Bank', 'Other'];
 export const LANGS = { en: 'English', mr: 'मराठी', hi: 'हिन्दी' };
 
 export const DEFAULT_SETTINGS = () => ({
-  hallName: 'Saavli Study Room', hallLocation: 'Kalyan (W)', regNo: '', hallPhone: '', hallAddress: '', receiptNote: '', hallLogo: '',
+  hallName: 'Saavli Study Room', hallLocation: 'Kalyan (W)', regNo: '', hallPhone: '', hallAddress: '', receiptNote: '', hallLogo: '', advanceDiscounts: [],
   totalSeats: 47, openHour: 6, closeHour: 23,
   feeDueDay: 10, defaultMonthlyFee: 600,
   rateCard: { enabled: false, tiers: [{ upTo: 4, fee: 400 }, { upTo: 8, fee: 600 }, { upTo: 12, fee: 800 }, { upTo: 24, fee: 1000 }] },
@@ -39,6 +40,7 @@ export function normalize(o, env = {}) {
   const current = env.current ?? SCHEMA, { state: u } = upgrade(o, { current, steps: env.steps ?? MIGRATIONS });
   const base = emptyState();
   const st = { ...base, ...u, settings: { ...base.settings, ...(u.settings || {}), rateCard: { ...base.settings.rateCard, ...((u.settings || {}).rateCard || {}) } } };
+  st.settings.advanceDiscounts = cleanTiers(st.settings.advanceDiscounts); // the discount tiers: only whole months 2 to 36 and 0.5 to 50 percent
   Object.assign(st.settings, cleanLetterhead(st.settings)); // phone, address, note and logo from a backup or an older file: kept only if they are what the screen could have saved
   st.schema = Math.max(current, Number.isInteger(u.schema) ? u.schema : 0); // data from a newer format keeps its number: this code does not understand it, so it must not claim to
   delete st.app; delete st.exportedAt; delete st.ledger; // the envelope a backup file is wrapped in is not part of the data

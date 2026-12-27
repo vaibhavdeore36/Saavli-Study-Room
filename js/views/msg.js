@@ -18,6 +18,8 @@ export const TPL = {
   feeNotice: { icon: 'coins', label: 'Fee change', en: 'From {fromMonth}, the monthly fee at {hall} will be {newFee} (it is {oldFee} now). Thank you for studying with us. - {hall}', mr: '{fromMonth} पासून {hall} ची मासिक फी {newFee} होईल (सध्या {oldFee}). आमच्यासोबत अभ्यास केल्याबद्दल धन्यवाद. - {hall}', hi: '{fromMonth} से {hall} की मासिक फीस {newFee} होगी (अभी {oldFee})। हमारे साथ पढ़ाई करने के लिए धन्यवाद। - {hall}' },
   custom: { icon: 'pencil', label: 'Custom', en: 'Dear students, ', mr: 'प्रिय विद्यार्थी, ', hi: 'प्रिय विद्यार्थियों, ' },
 };
+/** A receipt that came with an advance discount says so next to the amount, in the student's language. */
+const DISC = { en: (d) => ` (after a ${d} advance discount)`, mr: (d) => ` (${d} आगाऊ सवलतीनंतर)`, hi: (d) => ` (${d} अग्रिम भुगतान छूट के बाद)` };
 const PAY = { en: ['by UPI ({upi}) or cash at the desk', 'at the desk'], mr: ['UPI ({upi}) किंवा रोख रक्कम काउंटरवर', 'काउंटरवर'], hi: ['UPI ({upi}) या नकद काउंटर पर', 'काउंटर पर'] };
 
 export function vars(s, tpl, lang, ctx = {}) {
@@ -25,7 +27,7 @@ export function vars(s, tpl, lang, ctx = {}) {
   const p = ctx.pid ? s.payments.find((x) => x.id === ctx.pid) : s.payments.find((x) => !x.voided);
   const up = (s.feePlan || []).filter((x) => x.from >= curYm()).slice(-1)[0]; // the latest fee change from this month on, for the fee-change notice
   return { newFee: inr(up ? up.fee : f.fee), oldFee: inr(up ? feeFor(s, ymAdd(up.from, -1)) : f.fee), fromMonth: ymLabel(up ? up.from : curYm()), first: s.name.split(' ')[0], name: s.name, parent: (s.parentName || '').split(' ')[0] || { en: 'Sir/Madam', mr: 'सर/मॅडम', hi: 'महोदय/महोदया' }[lang], hall: S.settings.hallName, seat: sl.map((x) => x.seat).join(', '), time: sl.map((x) => rangeLabel(x.start, x.end)).join(', '),
-    fee: inr(f.fee), amount: tpl === 'receipt' && p ? inr(p.amount) : tpl === 'due' ? inr(f.dueAmt || f.arrearsAmt || f.fee) : inr(f.arrearsAmt || f.fee), months: tpl === 'receipt' && p ? ymRunsLabel(p.months) : ymRunsLabel(f.arrearMonths), month: f.dueSoon[0] ? ymLabel(f.dueSoon[0].ym) : ymLabel(f.curMonth ? f.curMonth.ym : todayStr().slice(0, 7)),
+    fee: inr(f.fee), amount: tpl === 'receipt' && p ? inr(p.amount) + (p.discount > 0 ? DISC[lang](inr(p.discount)) : '') : tpl === 'due' ? inr(f.dueAmt || f.arrearsAmt || f.fee) : inr(f.arrearsAmt || f.fee), months: tpl === 'receipt' && p ? ymRunsLabel(p.months) : ymRunsLabel(f.arrearMonths), month: f.dueSoon[0] ? ymLabel(f.dueSoon[0].ym) : ymLabel(f.curMonth ? f.curMonth.ym : todayStr().slice(0, 7)),
     day: S.settings.feeDueDay, payHow: pay, upi: S.settings.upiId, no: p ? p.receiptNo : '', date: p ? fmtDate(p.date) : '', mode: p ? p.mode : '' };
 }
 const fill = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));

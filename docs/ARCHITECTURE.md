@@ -95,6 +95,22 @@ A screen is for the owner; a file is for someone else, so it has to be right on 
 
 The shape to copy for any file the hall hands out: **draw it once, in one function -> write the bytes with pure code -> check them with somebody else's tool.**
 
+## A worked example: a rule that changes how a payment is made (the advance discount)
+
+A new money rule is easy to get wrong in the books, so the aim is to teach the existing books **nothing new** (`docs/FEE-RULES.md` explains it for users).
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| The idea | `js/ops.js` (`pushPayment`) | The discount lives **inside the payment that earned it** (`discount`, `discBy`, `discNote`). `alloc` still covers each month at the full fee, so balances, arrears, aging, the forecast and statement matching are right without a change. `amount` stays the cash, so day close and "cash received" are right too. Voiding the payment removes its discount automatically, and one Undo takes it all back. |
+| Rules | `js/lib/feerules.js` | Pure: clean the rules (`cleanTiers`), check what was typed and say what is wrong (`checkTiers`), choose the rule (`tierFor`), quote (`advanceQuote`) and share a discount over months to the rupee (`splitDiscount`, largest remainder, tested with a property test). |
+| The guard | `js/ops.js` (`discountPlan`) | The one place that decides whether a discount is allowed: cash plus discount must equal what all the months owe, and the discount must be inside the months it is for. It runs **before** `mutate`, so a refusal writes nothing (no payment, no receipt number, no History entry). |
+| The two views of revenue | `js/engine.js` (`earnedIn`, `discountTotal`) | Cash basis is untouched. The "fee earned" basis asks `earnedIn(payment, month)` (the fee less the discount for that month) instead of reading `alloc` directly. Both ignore anything that is not a positive number, so a damaged backup cannot create money. |
+| Settings | `js/store.js`, `js/core/explain.js` | One new setting with an empty default, merged into older data and cleaned on every load and restore, so no upgrade step is needed. History words it ("5% off for 3 months or more"). |
+| Screens | `js/views/feerules.js`, `js/views/collect.js` | Settings with a live example and plain-words errors; Collect with the choice, the fixed amount and a payment QR that is redrawn as the amount changes. |
+| Tests | `tests/feerules.test.mjs`, `tests/e2e/feerules.mjs` | Rules and books in Node; the whole flow in a browser, including the PDF and the WhatsApp text. |
+
+The shape to copy for any rule that touches the money: **put it inside a record the books already understand -> guard it in the op, before anything is written -> make every number that reads the record go through one small helper.**
+
 ## Data formats and upgrades
 
 The stored data carries a format number, `schema` (`SCHEMA` in `store.js`, currently 13, the first). `core/migrations.js` holds the steps that turn format N into N + 1:

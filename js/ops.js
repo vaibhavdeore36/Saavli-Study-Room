@@ -1,6 +1,7 @@
 // ops.js - every write to the data goes through here (validated, audit-logged, undoable where it matters).
 import { S, mutate, dayLog } from './store.js';
-import { allocate, feeFor, cashFlow, receiptByRef, usedRefs } from './engine.js';
+import { allocate, feeFor, paidMap, cashFlow, receiptByRef, usedRefs } from './engine.js';
+import { splitDiscount } from './lib/feerules.js';
 import { uid, todayStr, curYm, rangeLabel, ymRunsLabel, inr, toMin, nowClock, phone10, plural } from './util.js';
 
 const slotText = (sl) => `#${sl.seat} ${rangeLabel(sl.start, sl.end)}`;
@@ -22,12 +23,30 @@ export function makeStudent(d) {
   };
 }
 
+/**
+ * What each month still owes at the full fee, and the discount shared over them, for a payment that comes with an advance discount.
+ * The discount only applies when it settles the months in full: the cash received plus the discount must equal what all the months owe.
+ * `among` names the months the discount is for (the months paid ahead; a month that is already overdue is paid at the full fee). Without it, all of them.
+ */
+const discountGiven = (p) => Math.round(Number(p.discount) || 0); // 0 is no discount; anything below 0 is refused by discountPlan
+function discountPlan(st, months, amount, discount, among) {
+  const paid = paidMap(st), owe = (ym) => Math.max(0, feeFor(st, ym) - (paid[ym] || 0)), need = months.reduce((a, ym) => a + owe(ym), 0);
+  const pool = Array.isArray(among) && among.length ? [...new Set(among)].sort() : months;
+  if (!pool.every((ym) => months.includes(ym))) throw new Error('A discount can only be taken off months that are being paid.');
+  const needs = pool.map((ym) => ({ ym, need: owe(ym) })), poolNeed = needs.reduce((a, x) => a + x.need, 0);
+  if (!(discount > 0 && discount < poolNeed)) throw new Error('The discount must be more than nothing and less than what those months owe.');
+  if (amount + discount !== need) throw new Error('A discount applies only when the months are paid in full: the amount plus the discount must equal what they owe.');
+  return { by: splitDiscount(needs, discount), need };
+}
+
 function pushPayment(st, p) {
-  const months = [...new Set(p.months)].sort();
+  const months = [...new Set(p.months)].sort(), amount = Math.max(0, Math.round(p.amount)), discount = discountGiven(p);
+  const plan = discount ? discountPlan(st, months, amount, discount, p.discountMonths) : null;
   const rec = {
-    id: uid('pay'), date: p.date || todayStr(), amount: Math.max(0, Math.round(p.amount)), mode: p.mode || S.settings.defaultMode, months,
-    alloc: allocate(st, months, Math.max(0, Math.round(p.amount))), note: p.note || '', receiptNo: `SR-${String(++S.settings.receiptSeq).padStart(5, '0')}`, by: S.settings.actingAs,
+    id: uid('pay'), date: p.date || todayStr(), amount, mode: p.mode || S.settings.defaultMode, months,
+    alloc: allocate(st, months, plan ? plan.need : amount), note: p.note || '', receiptNo: `SR-${String(++S.settings.receiptSeq).padStart(5, '0')}`, by: S.settings.actingAs,
   };
+  if (plan) { rec.discount = discount; rec.discBy = plan.by; rec.discNote = String(p.discountNote || 'Advance payment').replace(/\s+/g, ' ').trim().slice(0, 60); }
   // what ties a receipt to the bank: the reference of the transfer, who paid as the statement names them, and where the receipt came from
   if (p.ref) rec.ref = String(p.ref);
   if (p.payer) rec.payer = String(p.payer).replace(/\s+/g, ' ').trim().slice(0, 60);
@@ -127,8 +146,10 @@ export function deleteStudent(sid) {
 export function recordPayment(sid, p) {
   let rec; const st = find(sid);
   const used = p.ref && receiptByRef(p.ref); if (used) throw new Error(`That bank reference is already on receipt ${used.p.receiptNo} of ${used.s.name}.`); // the same transfer cannot pay twice
+  const disc = discountGiven(p);
+  if (disc) discountPlan(st, [...new Set(p.months)].sort(), Math.max(0, Math.round(p.amount)), disc, p.discountMonths); // refuse a wrong discount before anything is written
   mutate(() => { rec = pushPayment(st, p); },
-    { undo: 'Payment', log: { type: 'pay', text: `${inr(p.amount)} from ${st.name} (${p.mode || S.settings.defaultMode}) — ${ymRunsLabel(p.months)}`, ref: sid } });
+    { undo: 'Payment', log: { type: 'pay', text: `${inr(p.amount)} from ${st.name} (${p.mode || S.settings.defaultMode}) — ${ymRunsLabel(p.months)}${disc ? `, after a ${inr(disc)} advance discount` : ''}`, ref: sid } });
   return rec;
 }
 export function voidPayment(sid, pid, reason) {

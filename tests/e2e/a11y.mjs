@@ -48,6 +48,26 @@ for (const dark of [false, true]) {
     if (steps === 'DONE') { await pg.click('[data-act=labUndo]'); await pg.waitForTimeout(200); }
     await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); }); await pg.waitForTimeout(200);
   }
+  // "Fee rules": no rules yet and two rules typed; then the Collect screen with the advance discount: the hint, the choice, given, and switched off again
+  for (const [name, rules] of [['no rules yet', false], ['two rules', true]]) {
+    await pg.evaluate(async () => { const { actions } = await import('./js/ui.js'); actions.setFeeRules({}); });
+    await pg.waitForSelector('form[data-form=setFeeRules]');
+    if (rules) { await pg.click('[data-act=frAdd]'); await pg.click('[data-act=frAdd]'); }
+    await pg.waitForTimeout(450);
+    const v = await scan(); check(`fee rules: ${name} (${theme}) has no accessibility violations`, v.length === 0, v.join(' | '));
+    await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); }); await pg.waitForTimeout(200);
+  }
+  await pg.evaluate(async () => { const { saveSettings } = await import('./js/ops.js'); saveSettings({ advanceDiscounts: [{ months: 3, pct: 5 }, { months: 6, pct: 10 }] }, 'rules for the accessibility check'); });
+  for (const [name, steps] of [['the hint before a rule is reached', []], ['the advance discount offered and given', ['3']], ['the advance discount switched off', ['3', 'off']]]) {
+    await pg.evaluate(async (st) => {
+      const E = await import('./js/engine.js'), { actions } = await import('./js/ui.js'), s = E.activeStudents().find((x) => x.status === 'ACTIVE' && E.feeSummary(x).arrears.length === 0);
+      actions.collectFee({ id: s.id }); if (st.includes('3')) actions.collectAhead({ n: '3' }); if (st.includes('off')) actions.collectDisc({ on: '0' });
+    }, steps);
+    await pg.waitForTimeout(450);
+    const v = await scan(); check(`collect fees with ${name} (${theme}) has no accessibility violations`, v.length === 0, v.join(' | '));
+    await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); }); await pg.waitForTimeout(200);
+  }
+  await pg.evaluate(async () => { const { saveSettings } = await import('./js/ops.js'); saveSettings({ advanceDiscounts: [] }, 'rules removed after the accessibility check'); });
   // "Receipts and letterhead": as it first opens, and filled in (a logo, a phone number, an address and a footer note typed)
   for (const [name, filled] of [['first opened', false], ['with a logo and text typed', true]]) {
     await pg.evaluate(async () => { const { actions } = await import('./js/ui.js'); actions.setReceipt({}); });
