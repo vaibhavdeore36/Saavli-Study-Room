@@ -67,6 +67,20 @@ for (const dark of [false, true]) {
     const v = await scan(); check(`collect fees with ${name} (${theme}) has no accessibility violations`, v.length === 0, v.join(' | '));
     await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); }); await pg.waitForTimeout(200);
   }
+  // "One-time charges": the Admit form with the admission fee ticked; the admission fee form fresh, with the second-charge warning, and paid by UPI
+  await pg.evaluate(async () => { const { saveSettings } = await import('./js/ops.js'); saveSettings({ admissionFee: 500 }, 'usual admission fee for the accessibility check'); });
+  for (const name of ['the Admit form with the admission fee ticked', 'the admission fee form', 'the admission fee form with the second-charge warning and a UPI reference']) {
+    await pg.evaluate(async (name) => {
+      const E = await import('./js/engine.js'), { actions } = await import('./js/ui.js'), ops = await import('./js/ops.js'), s = E.activeStudents().find((x) => x.status === 'ACTIVE');
+      if (/Admit/.test(name)) { actions.admit({}); document.querySelector('form[data-form=admit] input[name=admFee]').click(); return; }
+      if (/warning/.test(name)) ops.recordCharge(s.id, { kind: 'admission', amount: 500, mode: 'Cash' });
+      actions.charges({ id: s.id }); if (/UPI/.test(name)) actions.chargeMode({ mode: 'UPI' }, document.querySelector('form[data-form=chargeSave]'));
+    }, name);
+    await pg.waitForTimeout(450);
+    const v = await scan(); check(`${name} (${theme}) has no accessibility violations`, v.length === 0, v.join(' | '));
+    await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); closeSheet(); }); await pg.waitForTimeout(200);
+  }
+  await pg.evaluate(async () => { const { saveSettings } = await import('./js/ops.js'); saveSettings({ admissionFee: 0 }, 'usual admission fee removed after the accessibility check'); });
   await pg.evaluate(async () => { const { saveSettings } = await import('./js/ops.js'); saveSettings({ advanceDiscounts: [] }, 'rules removed after the accessibility check'); });
   // "Receipts and letterhead": as it first opens, and filled in (a logo, a phone number, an address and a footer note typed)
   for (const [name, filled] of [['first opened', false], ['with a logo and text typed', true]]) {

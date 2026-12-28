@@ -47,7 +47,8 @@ function render() {
   const s = studentById(cl.sid), f = feeSummary(s), opts = shown(s), amt = amountNow(s), d = discNow(s);
   return html`${sheetHead('Collect fee', s.name)}
     <div class="flex items-center gap-3 rounded-xl bg-card2 p-3">${avatar(s.name, 40)}<div class="min-w-0 flex-1"><div class="text-[13px] font-bold">${rupee(f.fee)}<span class="font-semibold text-mute"> / month</span></div><div class="muted">${f.arrears.length ? `${plural(f.arrears.length, 'month')} pending (${inr(f.arrearsAmt)})` : f.status === 'ADVANCE' ? `Paid ahead till ${ymLabel(f.paidTill)}` : 'Up to date'}</div></div>${feeChip(s)}</div>
-    <form data-form="collect" data-input="collectSync" data-change="collectSync" class="mt-4 space-y-4" novalidate>
+    <div class="mt-2 text-right"><button type="button" class="text-[12px] font-semibold text-acc-fg underline" data-act="charges" data-id="${s.id}">Admission fee instead?</button></div>
+    <form data-form="collect" data-input="collectSync" data-change="collectSync" class="mt-2 space-y-4" novalidate>
       <div><div class="lbl">Months being paid</div><div class="flex flex-wrap gap-1.5">${opts.map((o) => html`<button type="button" class="fchip ${cl.months.includes(o.ym) ? 'on' : ''}" data-act="collectMonth" data-ym="${o.ym}">${ymLabel(o.ym)}<span class="font-medium opacity-90">${o.st === 'ARREAR' ? 'pending' : o.st === 'DUE' ? 'due' : 'advance'} ${inr(o.bal)}</span></button>`)}${d.tiers.length && cl.far < 36 ? html`<button type="button" class="fchip" data-act="collectFar">${ic('plus', 12)}More months</button>` : ''}</div></div>
       ${d.tiers.length ? html`<div><div class="lbl">Pay ahead</div><div class="flex flex-wrap gap-1.5">${d.tiers.map((t) => html`<button type="button" class="fchip" data-act="collectAhead" data-n="${t.months}">${t.months} months<span class="font-medium opacity-90">${t.pct}% off</span></button>`)}</div></div>` : ''}
       ${discountBlock(d)}

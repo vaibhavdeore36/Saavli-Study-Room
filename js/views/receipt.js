@@ -9,6 +9,7 @@ import { studentById, feeSummary } from '../engine.js';
 import { register, toast } from '../ui.js';
 import { rupeesInWords } from '../lib/words.js';
 import { buildPdf, pngRows, placeOnPage, PAGES } from '../lib/pdf.js';
+import { kindInfo } from '../lib/charges.js';
 
 export function qrSvg(text, { size = 220, fg = '#111', bg = '#fff' } = {}) {
   if (typeof qrcode !== 'function') return '';
@@ -45,7 +46,7 @@ export function sampleReceipt() {
 export async function renderReceipt(s, p, { scale = 1, over = null, record = null, sample = false } = {}) {
   try { await Promise.all([document.fonts.load('800 38px "Inter Variable"', '₹Aa'), document.fonts.load('700 24px "Inter Variable"', '₹Aa'), document.fonts.load('500 22px "Inter Variable"', '₹Aa')]); } catch { /* fall back to the system font */ }
   const W = RECEIPT_W, hall = { ...S.settings, ...(over || {}) }, logo = hall.hallLogo ? await loadImage(hall.hallLogo) : null;
-  const f = sample ? null : feeSummary(s), pending = !!f && f.arrearsAmt > 0 && !p.voided, words = p.voided ? '' : rupeesInWords(p.amount);
+  const kind = kindInfo(p), f = sample ? null : feeSummary(s), pending = !!f && !kind && f.arrearsAmt > 0 && !p.voided, words = p.voided ? '' : rupeesInWords(p.amount); // a one-time charge pays no month: no "still pending" line
 
   /** Everything is drawn by this one function. With H = 0 it only measures (on a scratch canvas) and returns the height the receipt needs. */
   const draw = (c, H, rec) => {
@@ -80,11 +81,11 @@ export async function renderReceipt(s, p, { scale = 1, over = null, record = nul
     }
 
     // title and number
-    c.fillStyle = '#92400e'; c.font = `800 22px ${F}`; text('FEE RECEIPT', P, band + 55); c.textAlign = 'right'; c.fillStyle = '#1c1917'; text(p.receiptNo, W - P, band + 55); c.textAlign = 'left';
+    c.fillStyle = '#92400e'; c.font = `800 22px ${F}`; text(kind ? kind.title : 'FEE RECEIPT', P, band + 55); c.textAlign = 'right'; c.fillStyle = '#1c1917'; text(p.receiptNo, W - P, band + 55); c.textAlign = 'left';
     c.strokeStyle = '#e8e3da'; c.lineWidth = 2; c.beginPath(); c.moveTo(P, band + 78); c.lineTo(W - P, band + 78); c.stroke();
 
     // what was paid, by whom, for what
-    const rows = [['Student', s.name], ['Seat and time', s.slots.map((x) => `#${x.seat}  ${rangeLabel(x.start, x.end)}`).join('   ')], ['Fee for', ymRunsLabel(p.months)], ['Paid on', `${fmtDate(p.date)}  ·  ${p.mode}`]];
+    const rows = [['Student', s.name], ['Seat and time', s.slots.map((x) => `#${x.seat}  ${rangeLabel(x.start, x.end)}`).join('   ')], [kind ? 'Paid for' : 'Fee for', kind ? kind.forText : ymRunsLabel(p.months)], ['Paid on', `${fmtDate(p.date)}  ·  ${p.mode}`]];
     if (p.discount > 0) rows.push(['Full fee', inr(p.amount + p.discount)], ['Discount', `${inr(p.discount)} off  ·  ${p.discNote || 'Advance payment'}`]); // the months were settled at the full fee for less cash
     if (p.ref) rows.push([isUtr(p.ref) ? 'UTR' : 'Reference', p.ref]);
     if (p.payer && !same(p.payer, s.name)) rows.push(['Paid by', p.payer]);
@@ -120,6 +121,8 @@ export async function renderReceipt(s, p, { scale = 1, over = null, record = nul
 
 /* ---------------------------------------------------------------- sharing */
 
+/** What the receipt is called in a title or a share text: 'Fee receipt', or 'Admission fee receipt'. */
+const receiptName = (p) => (kindInfo(p) ? `${kindInfo(p).label} receipt` : 'Fee receipt');
 const find = (sid, pid) => { const s = studentById(sid) || S.students.find((x) => x.id === sid), p = s && s.payments.find((x) => x.id === pid); return p ? [s, p] : null; };
 
 export async function shareReceipt(sid, pid) {
@@ -129,7 +132,7 @@ export async function shareReceipt(sid, pid) {
     if (!blob) throw new Error('no picture');
     file = new File([blob], `Receipt-${p.receiptNo}.png`, { type: 'image/png' });
   } catch { return toast('This device could not make the receipt image. Send the receipt as a WhatsApp text instead.', { type: 'bad', ms: 5000 }); }
-  const res = await shareOrDownload(file, { title: `Receipt ${p.receiptNo}`, text: `Fee receipt ${p.receiptNo} for ${s.name}: ${inr(p.amount)}` });
+  const res = await shareOrDownload(file, { title: `Receipt ${p.receiptNo}`, text: `${receiptName(p)} ${p.receiptNo} for ${s.name}: ${inr(p.amount)}` });
   if (res === 'downloaded') toast('Receipt image saved. Attach it in WhatsApp or print it.', { type: 'info' });
 }
 
@@ -151,7 +154,7 @@ export async function receiptPdf(s, p, { over = null, sample = false } = {}) {
   const record = [], cv = await renderReceipt(s, p, { scale: 2, record, over, sample }), space = { w: RECEIPT_W, h: cv.height / 2 }, page = PAGES.A5;
   const data = buildPdf({
     page, space, box: placeOnPage(page, space), image: await pdfImage(cv), text: record,
-    info: { title: `Fee receipt ${p.receiptNo} - ${s.name}`, author: (over && over.hallName) || S.settings.hallName, subject: `Fee receipt for ${ymRunsLabel(p.months)}`, keywords: `receipt, fee, ${p.receiptNo}`, created: p.date },
+    info: { title: `${receiptName(p)} ${p.receiptNo} - ${s.name}`, author: (over && over.hallName) || S.settings.hallName, subject: kindInfo(p) ? `${kindInfo(p).label} receipt` : `Fee receipt for ${ymRunsLabel(p.months)}`, keywords: `receipt, ${kindInfo(p) ? kindInfo(p).label.toLowerCase() : 'fee'}, ${p.receiptNo}`, created: p.date },
   });
   return { data, name: `Receipt-${p.receiptNo}.pdf` };
 }
@@ -159,7 +162,7 @@ export async function shareReceiptPdf(sid, pid) {
   const hit = find(sid, pid); if (!hit) return; const [s, p] = hit; let pdf;
   try { pdf = await receiptPdf(s, p); } catch { return toast('This device could not make the PDF. Try the receipt image or the WhatsApp text instead.', { type: 'bad', ms: 5000 }); }
   const file = new File([pdf.data], pdf.name, { type: 'application/pdf' });
-  const res = await shareOrDownload(file, { title: `Receipt ${p.receiptNo}`, text: `Fee receipt ${p.receiptNo} for ${s.name}: ${inr(p.amount)}` });
+  const res = await shareOrDownload(file, { title: `Receipt ${p.receiptNo}`, text: `${receiptName(p)} ${p.receiptNo} for ${s.name}: ${inr(p.amount)}` });
   if (res === 'downloaded') toast('Receipt PDF saved. Attach it in WhatsApp or print it.', { type: 'info' });
 }
 register({ receiptShare: (d) => shareReceipt(d.id, d.pid), receiptPdf: (d) => shareReceiptPdf(d.id, d.pid) });

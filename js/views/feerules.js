@@ -1,17 +1,20 @@
-// feerules.js - Settings > "Fee rules": the discounts and deposits the hall gives by hand. Today: the advance-payment discount,
-// a list of rules like "3 months together = 5% off". Nothing is applied by itself: the Collect screen offers the discount,
-// and the owner switches it on for each payment (and can change the amount there). Nothing is saved until Save.
+// feerules.js - Settings > "Fee rules": the discounts and charges the hall gives or takes by hand. The advance-payment discount is a list of
+// rules like "3 months together = 5% off"; the usual admission fee is one amount. Nothing is applied by itself: the Collect screen offers the discount,
+// the Admit form and the student's profile offer the admission fee, and the owner decides for each student (and can change the amount there).
+// Nothing is saved until Save.
 import { html, inr, plural } from '../util.js';
 import { S } from '../store.js';
-import { ic, register, actions, forms, inputs, openSheet, sheetHead, refreshSheet, toast } from '../ui.js';
+import { ic, register, actions, forms, inputs, openSheet, sheetHead, refreshSheet, toast, field } from '../ui.js';
 import { registry } from '../core/registry.js';
 import { saveSettings } from '../ops.js';
 import { TIER, checkTiers, tierText, discountOf } from '../lib/feerules.js';
+import { checkAmount } from '../lib/charges.js';
 
 let rows = null; // the rules as typed: [{ months, pct }], text until Save
+let admission = ''; // the usual admission fee as typed (text until Save; empty = none)
 
 const fromSaved = () => S.settings.advanceDiscounts.map((t) => ({ months: String(t.months), pct: String(t.pct) }));
-const sync = (f) => { rows = [...f.querySelectorAll('[name=months]')].map((m, i) => ({ months: m.value, pct: f.querySelectorAll('[name=pct]')[i].value })); };
+const sync = (f) => { rows = [...f.querySelectorAll('[name=months]')].map((m, i) => ({ months: m.value, pct: f.querySelectorAll('[name=pct]')[i].value })); if (f.elements.admissionFee) admission = f.elements.admissionFee.value; };
 
 /** What the rules mean at the default fee, so the owner sees rupees and not just percentages. */
 function example() {
@@ -23,7 +26,7 @@ function example() {
 }
 
 function sheet() {
-  return html`${sheetHead('Fee rules', 'Discounts you give by hand')}
+  return html`${sheetHead('Fee rules', 'Discounts and charges you decide by hand')}
     <form data-form="setFeeRules" data-input="frSync" data-change="frSync" class="space-y-3" novalidate>
       <section class="card p-3" aria-labelledby="frAdv"><h3 id="frAdv" class="text-sm font-bold">Advance-payment discount</h3>
         <p class="muted mt-1">When a student pays several months together, the Collect screen can take a percentage off. It is never applied by itself: you switch it on for each payment, and you can change the amount there.</p>
@@ -33,6 +36,9 @@ function sheet() {
           <button type="button" class="btn btn-g !px-2" data-act="frDel" data-i="${i}" aria-label="Remove rule ${i + 1}">${ic('trash-2', 16)}</button></div>`) : html`<p class="text-[13px] text-mute">No rules yet, so no discount is offered.</p>`}</div>
         <button type="button" class="btn btn-s btn-sm mt-2" data-act="frAdd">${ic('plus', 14)}Add a rule</button>
         <div id="frEx" class="mt-3 rounded-xl bg-card2 p-3 text-[13px] text-mute" aria-live="polite">${example()}</div></section>
+      <section class="card p-3" aria-labelledby="frAdm"><h3 id="frAdm" class="text-sm font-bold">Admission fee</h3>
+        <p class="muted mt-1">A one-time fee, separate from the monthly fee. The Admit form offers it with a tick box, and the student's profile can take it later. It is never added by itself, and you can change the amount for each student.</p>
+        <div class="mt-3">${field('Usual admission fee (₹)', html`<input name="admissionFee" class="field" inputmode="numeric" value="${admission}" autocomplete="off" placeholder="Leave empty if you take none">`, 'It counts as income in the month you receive it. It does not change anyone\'s monthly balance.')}</div></section>
       <button class="btn btn-p btn-block">Save fee rules</button>
     </form>`;
 }
@@ -41,16 +47,21 @@ inputs.frSync = (el) => { sync(el.closest('form') || el); const ex = document.ge
 forms.setFeeRules = (f) => {
   sync(f); const r = checkTiers(rows);
   if (r.error) return toast(r.error, { type: 'bad', ms: 6000 });
-  saveSettings({ advanceDiscounts: r.tiers }, r.tiers.length ? `Advance-payment discount set: ${r.tiers.map(tierText).join('; ')}` : 'Advance-payment discount switched off');
-  toast(r.tiers.length ? 'Saved. The Collect screen now offers the discount.' : 'Saved. No discount is offered.', { type: 'ok' }); actions.sheetBack();
+  const fee = checkAmount(admission, { blankOk: true });
+  if (fee.error) return toast(`Admission fee: ${fee.error.charAt(0).toLowerCase()}${fee.error.slice(1)}`, { type: 'bad', ms: 6000 });
+  const tiersChanged = JSON.stringify(r.tiers) !== JSON.stringify(S.settings.advanceDiscounts), feeChanged = fee.amount !== S.settings.admissionFee, said = [];
+  if (tiersChanged || !feeChanged) said.push(r.tiers.length ? `Advance-payment discount set: ${r.tiers.map(tierText).join('; ')}` : 'Advance-payment discount switched off');
+  if (feeChanged) said.push(fee.amount ? `Usual admission fee set to ${inr(fee.amount)}` : 'Usual admission fee removed');
+  saveSettings({ advanceDiscounts: r.tiers, admissionFee: fee.amount }, said.join('; '));
+  toast(`Saved. ${r.tiers.length ? 'The Collect screen now offers the discount. ' : 'No discount is offered. '}${fee.amount ? `The usual admission fee is ${inr(fee.amount)}.` : 'No usual admission fee.'}`.trim(), { type: 'ok', ms: 4500 }); actions.sheetBack();
 };
 
 register({
-  setFeeRules: () => { rows = fromSaved(); openSheet(sheet, { push: true, size: 'wide', live: true, onClose: () => { rows = null; } }); },
+  setFeeRules: () => { rows = fromSaved(); admission = S.settings.admissionFee ? String(S.settings.admissionFee) : ''; openSheet(sheet, { push: true, size: 'wide', live: true, onClose: () => { rows = null; } }); },
   frAdd: (d, el) => { sync(el.closest('form')); const last = rows[rows.length - 1], m = last ? Math.min(TIER.monthsMax, (Number(last.months) || 0) + 3) : 3, p = last ? Math.min(TIER.pctMax, (Number(last.pct) || 0) + 2.5) : 5; rows.push({ months: String(m), pct: String(p) }); refreshSheet(); },
   frDel: (d, el) => { sync(el.closest('form')); rows.splice(Number(d.i), 1); refreshSheet(); },
 });
 registry.register('commands', {
   id: 'fees.rules', order: 31,
-  provide: () => [{ label: 'Fee rules: advance-payment discount', icon: 'percent', words: 'fee rules discount advance prepay months together percent offer', run: () => actions.setFeeRules() }],
+  provide: () => [{ label: 'Fee rules: advance-payment discount', icon: 'percent', words: 'fee rules discount advance prepay months together percent offer admission fee registration', run: () => actions.setFeeRules() }],
 });

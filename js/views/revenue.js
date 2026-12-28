@@ -7,6 +7,7 @@ import { S } from '../store.js';
 import { allPayments, allExpenses, inSpell, yearOptions, monthlyRunRate, feeSummary, monthDueCollected, earnedIn } from '../engine.js';
 import { ic, register, inputs, rerender, openSheet, sheetHead, empty, options } from '../ui.js';
 import { sectionTitle, progress, duesTotal } from '../parts.js';
+import { kindLabel } from '../lib/charges.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], pad = (n) => String(n).padStart(2, '0');
 const MODES = ['UPI', 'Cash', 'Bank', 'Other'];
@@ -83,7 +84,7 @@ function draw() {
 
 /* ---------- sheets ---------- */
 const payRow = ({ s, p }) => { const ms = Object.keys(p.alloc || {}).length ? Object.keys(p.alloc).sort() : p.months || [];
-  return html`<button class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-card2" data-act="openStudent" data-id="${s.id}"><span class="min-w-0 flex-1"><span class="pii block truncate text-[13px] font-bold">${s.name}</span><span class="muted block">${fmtDate(p.date)} · ${p.mode}${ms.length ? ` · ${ymRunsLabel(ms)}` : ''}${p.discount > 0 ? ` · ${inr(p.discount)} discount` : ''}</span></span><span class="money text-[13px] font-extrabold">${inr(p.amount)}</span></button>`; };
+  return html`<button class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-card2" data-act="openStudent" data-id="${s.id}"><span class="min-w-0 flex-1"><span class="pii block truncate text-[13px] font-bold">${s.name}</span><span class="muted block">${fmtDate(p.date)} · ${p.mode}${kindLabel(p) ? ` · ${kindLabel(p)}` : ms.length ? ` · ${ymRunsLabel(ms)}` : ''}${p.discount > 0 ? ` · ${inr(p.discount)} discount` : ''}</span></span><span class="money text-[13px] font-extrabold">${inr(p.amount)}</span></button>`; };
 const expRow = (e) => html`<div class="flex items-center gap-3 px-3.5 py-2.5"><div class="min-w-0 flex-1"><div class="truncate text-[13px] font-bold">${e.service}</div><div class="muted truncate">${fmtDate(e.date)} · ${e.mode || 'Cash'}${e.note ? ` · ${e.note}` : ''}</div></div><span class="money text-[13px] font-extrabold text-bad-fg">${inr(e.amount)}</span></div>`;
 
 function payBody() {
@@ -130,7 +131,7 @@ const exportSheet = () => {
 
 /* ---------- exports + actions ---------- */
 const csv = {
-  payments: () => ['Receipt,Date,Student,Mobile,Months,Amount,Mode,Received by,Status,Note,Bank reference'.split(','), ...allPayments(true).sort((a, b) => a.p.date.localeCompare(b.p.date)).map(({ s, p }) => [p.receiptNo, p.date, s.name, s.phone, p.months.join(' '), p.amount, p.mode, p.by || '', p.voided ? `VOID: ${p.voidReason || ''}` : 'OK', p.note || '', isUtr(p.ref) ? p.ref : ''])],
+  payments: () => ['Receipt,Date,Student,Mobile,Months,Amount,Mode,Received by,Status,Note,Bank reference'.split(','), ...allPayments(true).sort((a, b) => a.p.date.localeCompare(b.p.date)).map(({ s, p }) => [p.receiptNo, p.date, s.name, s.phone, kindLabel(p) || p.months.join(' '), p.amount, p.mode, p.by || '', p.voided ? `VOID: ${p.voidReason || ''}` : 'OK', p.note || '', isUtr(p.ref) ? p.ref : ''])],
   students: () => ['Name,Mobile,Parent,Parent mobile,Exam,Status,Seats,Monthly fee,Fee status,Pending amount,Joined,Left'.split(','), ...S.students.map((s) => { const f = feeSummary(s); return [s.name, s.phone, s.parentName, s.parentPhone, s.exam, s.status, s.slots.map((x) => `#${x.seat} ${x.start}-${x.end}`).join(' | '), f.fee, f.status, f.arrearsAmt, s.createdAt, s.leftDate]; })],
   monthly: () => [['Month', 'Cash received', 'Fees earned', 'Expenses', 'Net (selected basis)', 'Margin %', 'Collection rate %', 'Joined', 'Left', 'Active'], ...series().map((r) => [r.ym, r.cash, r.earned, r.exp, r.net, r.rev ? Math.round((r.net / r.rev) * 100) : '', r.rate === null ? '' : r.rate, r.joins, r.exits, r.active])],
 };

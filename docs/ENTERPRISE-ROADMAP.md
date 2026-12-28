@@ -17,7 +17,7 @@ Decisions taken: Saavli only; on-device first (no sync yet, see section 3); prio
 | B3 | Price lab: a rise or a cut tried first, who can leave, break-even, applied in one step (`docs/PRICE-LAB.md`) | `0e5b71c` |
 | B5 | Receipts on the hall's letterhead (logo, address, phone, footer note), the amount in words, and as a searchable PDF (`docs/RECEIPTS.md`) | `db562a0` |
 
-The Money step of section 4 (B1, B2, B3, B5) is now complete. Next in that order: Automation and insight (C1 to C3), then Student experience (D1, D2, D4), then Trust (E3, E4, E5). B4 (fee rules) and B6 (budgets) were chosen by the owner as the next money work: the advance-payment discount is built (`docs/FEE-RULES.md`); the admission fee, the refundable security deposit and budgets follow. The owner decided there are no late fees and no scholarships, waivers or referral credits, and that every rule is applied by hand.
+The Money step of section 4 (B1, B2, B3, B5) is now complete. Next in that order: Automation and insight (C1 to C3), then Student experience (D1, D2, D4), then Trust (E3, E4, E5). B4 (fee rules) and B6 (budgets) were chosen by the owner as the next money work: the advance-payment discount and the admission fee are built (`docs/FEE-RULES.md`); the refundable security deposit and budgets follow. The owner decided there are no late fees and no scholarships, waivers or referral credits, and that every rule is applied by hand.
 
 ## 1. Review: where the app stands
 

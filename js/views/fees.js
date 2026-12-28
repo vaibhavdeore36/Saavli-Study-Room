@@ -6,6 +6,7 @@ import { activeStudents, feeSummary, allPayments, inSpell, monthState, spellMont
 import { saveSettings } from '../ops.js';
 import { ic, register, inputs, rerender, empty, options, openSheet, sheetHead, copyText } from '../ui.js';
 import { sectionTitle } from '../parts.js';
+import { kindLabel } from '../lib/charges.js';
 import { go } from '../nav.js';
 import './collect.js';
 
@@ -51,7 +52,7 @@ const paidList = (s) => s.payments.filter((p) => !p.voided).sort((a, b) => b.dat
 function ledger(s) {
   const ps = paidList(s).slice(0, 3);
   if (!ps.length) return html`<div class="note mt-2.5 text-mute">No payments recorded yet.</div>`;
-  return html`<div class="note mt-2.5 space-y-1">${ps.map((p) => { const ks = Object.keys(p.alloc || {}), ms = (ks.length ? ks : p.months || []).slice().sort(); return html`<div class="leading-snug">• <b>${fmtDate(p.date)}</b>${ms.length ? html` (${ymRunsLabel(ms)}): +${plural(ms.length, 'mo')}` : ''} (${inr(p.amount)}) via ${p.mode}${p.note ? html` — <i class="text-mute">${p.note}</i>` : ''}</div>`; })}</div>`;
+  return html`<div class="note mt-2.5 space-y-1">${ps.map((p) => { const ks = Object.keys(p.alloc || {}), ms = (ks.length ? ks : p.months || []).slice().sort(); return html`<div class="leading-snug">• <b>${fmtDate(p.date)}</b>${kindLabel(p) ? html` (${kindLabel(p)})` : ms.length ? html` (${ymRunsLabel(ms)}): +${plural(ms.length, 'mo')}` : ''} (${inr(p.amount)}) via ${p.mode}${p.note ? html` — <i class="text-mute">${p.note}</i>` : ''}</div>`; })}</div>`;
 }
 function card(x) {
   const s = x.s, last = paidList(s)[0], owes = x.st === 'ARREARS' || x.st === 'DUE', seats = [...new Set(s.slots.map((y) => y.seat))];

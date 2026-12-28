@@ -59,7 +59,8 @@ function paintSheet(fresh) {
 /** openSheet(renderFnOrHtml, {size:'wide'|'xl', live:true, onClose}). Calling it while a sheet is open swaps the content. */
 export function openSheet(render, opts = {}) {
   const was = cur;
-  cur = { render, live: !!opts.live, size: opts.size || '', onClose: opts.onClose || null, prev: opts.push && was ? { render: was.render, live: was.live, size: was.size, prev: was.prev } : null, histPushed: was ? was.histPushed : false, lastFocus: was ? was.lastFocus : document.activeElement };
+  // drawing the same sheet again (a re-render) is not a new step back: it keeps the sheet it came from
+  cur = { render, live: !!opts.live, size: opts.size || '', onClose: opts.onClose || null, prev: opts.push && was ? (was.render === render ? was.prev : { render: was.render, live: was.live, size: was.size, prev: was.prev }) : null, histPushed: was ? was.histPushed : false, lastFocus: was ? was.lastFocus : document.activeElement };
   paintSheet(!was);
   if (!was) { overlays.push(closeSheet); document.body.style.overflow = 'hidden'; }
   if (!cur.histPushed) { history.pushState({ sheet: 1 }, ''); cur.histPushed = true; }

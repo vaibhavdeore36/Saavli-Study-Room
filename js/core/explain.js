@@ -5,14 +5,15 @@
 // them) and then from the current data, passed as S. Internal bookkeeping (the seat log, the receipt counter) is counted
 // as "hidden" instead of listed; the History screen can still show the raw patch for anyone who wants it.
 import { inr, fmtDate, ymLabel, ymRunsLabel, hourLabel, rangeLabel, plural, dstr, isUtr } from '../util.js';
+import { kindLabel } from '../lib/charges.js';
 
-const MONEY = new Set(['amount', 'fee', 'monthlyFee', 'defaultMonthlyFee', 'monthlyCost', 'float', 'cashIn', 'cashOut', 'expected', 'counted', 'diff', 'priorExtra']);
+const MONEY = new Set(['amount', 'fee', 'monthlyFee', 'defaultMonthlyFee', 'admissionFee', 'monthlyCost', 'float', 'cashIn', 'cashOut', 'expected', 'counted', 'diff', 'priorExtra']);
 const HOUR = new Set(['start', 'end', 'openHour', 'closeHour']);
 const SWITCH = { enabled: ['off', 'on'], privacy: ['off', 'on'], demo: ['no', 'yes'], pinned: ['no', 'yes'], done: ['not done', 'done'], cleanerPresent: ['absent', 'present'], voided: ['no', 'yes'] };
 const STUDENT = { name: 'Name', phone: 'Phone', parentName: 'Parent name', parentPhone: 'Parent phone', address: 'Area', exam: 'Exam', lang: 'Message language', notes: 'Notes', pinned: 'Pinned to seat', status: 'Status', slots: 'Seats and timings', monthlyFee: 'Monthly fee', feePlan: 'Fee schedule', leftDate: 'Left on', leftReason: 'Reason for leaving', priorExtra: 'Earlier balance', createdAt: 'Admitted on', legacy: 'Earlier payments' };
-const PAYMENT = { amount: 'Amount', date: 'Date', mode: 'Payment mode', months: 'Months covered', note: 'Note', by: 'Received by', receiptNo: 'Receipt number', ref: 'Bank reference', payer: 'Payer in the statement', src: 'Recorded from', discount: 'Advance discount', discBy: 'Discount by month', discNote: 'Discount reason' };
+const PAYMENT = { amount: 'Amount', date: 'Date', mode: 'Payment mode', months: 'Months covered', note: 'Note', by: 'Received by', receiptNo: 'Receipt number', ref: 'Bank reference', payer: 'Payer in the statement', src: 'Recorded from', discount: 'Advance discount', discBy: 'Discount by month', discNote: 'Discount reason', kind: 'Kind of payment' };
 const WAIT = { name: 'Name', phone: 'Phone', exam: 'Exam', start: 'From', end: 'To', note: 'Note', status: 'Status', followUp: 'Follow up on', lang: 'Message language' };
-const SETTING = { hallName: 'Hall name', hallLocation: 'Location', regNo: 'Registration no.', totalSeats: 'Seats', openHour: 'Opens', closeHour: 'Closes', feeDueDay: 'Fee due day', defaultMonthlyFee: 'Default fee', defaultMode: 'Usual payment mode', upiId: 'UPI ID', upiName: 'Name on the QR', waSignature: 'Message signature', defaultLang: 'Message language', actingAs: 'Acting as', theme: 'Theme', privacy: 'Privacy mode', lock: 'PIN lock', backupFreqDays: 'Backup reminder (days)', lastBackupDate: 'Last backup', churnDays: 'Ghost alert (days)', templates: 'Message templates', demo: 'Demo data', monthlyCost: 'Monthly costs (for planning)', hallPhone: 'Phone on receipts', hallAddress: 'Address on receipts', receiptNote: 'Receipt footer note', hallLogo: 'Logo on receipts', advanceDiscounts: 'Advance-payment discount' };
+const SETTING = { hallName: 'Hall name', hallLocation: 'Location', regNo: 'Registration no.', totalSeats: 'Seats', openHour: 'Opens', closeHour: 'Closes', feeDueDay: 'Fee due day', defaultMonthlyFee: 'Default fee', defaultMode: 'Usual payment mode', upiId: 'UPI ID', upiName: 'Name on the QR', waSignature: 'Message signature', defaultLang: 'Message language', actingAs: 'Acting as', theme: 'Theme', privacy: 'Privacy mode', lock: 'PIN lock', backupFreqDays: 'Backup reminder (days)', lastBackupDate: 'Last backup', churnDays: 'Ghost alert (days)', templates: 'Message templates', demo: 'Demo data', monthlyCost: 'Monthly costs (for planning)', hallPhone: 'Phone on receipts', hallAddress: 'Address on receipts', receiptNote: 'Receipt footer note', hallLogo: 'Logo on receipts', advanceDiscounts: 'Advance-payment discount', admissionFee: 'Default admission fee' };
 
 const idOf = (seg) => (typeof seg === 'string' && seg[0] === '#' ? seg.slice(1) : null);
 const words = (k) => String(k).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').toLowerCase();
@@ -56,7 +57,7 @@ const brief = (st) => [
   (st.slots || []).map((x) => `#${x.seat} ${rangeLabel(x.start, x.end)}`).join(' & '), st.monthlyFee ? `${inr(st.monthlyFee)} a month` : '', st.exam,
   (st.payments || []).length ? `paid ${inr(sumPaid(st.payments))} (${st.payments.map((p) => p.receiptNo).join(', ')})` : '',
 ].filter(Boolean).join(' · ');
-const payText = (p) => [inr(p.amount), p.mode, fmtDate(p.date), (p.months || []).length ? ymRunsLabel(p.months) : '', isUtr(p.ref) ? `UTR ${p.ref}` : '', p.discount ? `after ${inr(p.discount)} advance discount` : '', p.note ? `“${clip(p.note, 60)}”` : ''].filter(Boolean).join(' · ');
+const payText = (p) => [inr(p.amount), p.mode, fmtDate(p.date), kindLabel(p), (p.months || []).length ? ymRunsLabel(p.months) : '', isUtr(p.ref) ? `UTR ${p.ref}` : '', p.discount ? `after ${inr(p.discount)} advance discount` : '', p.note ? `“${clip(p.note, 60)}”` : ''].filter(Boolean).join(' · ');
 const expenseText = (x) => [inr(x.amount), x.service, x.mode, x.note ? `“${clip(x.note, 60)}”` : ''].filter(Boolean).join(' · ');
 const shiftText = (x) => `${x.name} · ${x.inTime} – ${x.outTime}${x.hours ? ` (${x.hours} h)` : ''}`;
 

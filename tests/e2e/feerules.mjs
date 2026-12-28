@@ -43,7 +43,7 @@ const goText = async () => squash(await goBtn().innerText());
 // 1 the Settings row and the sheet, with no rules yet
 await pg.click('#hdr [data-act=settings]'); await pg.waitForSelector('#sheetRoot [data-act=setFeeRules]');
 const row = squash(await pg.locator('#sheetRoot [data-act=setFeeRules]').innerText());
-check('Settings has a "Fee rules" row that says what it is for', /Fee rules/.test(row) && /Discounts you give by hand/.test(row), row);
+check('Settings has a "Fee rules" row that says what it is for', /Fee rules/.test(row) && /Discounts and charges you decide by hand/.test(row), row);
 await pg.click('#sheetRoot [data-act=setFeeRules]'); await pg.waitForSelector('form[data-form=setFeeRules]');
 check('the sheet has a title and says there are no rules yet', /Fee rules/.test(await pg.locator('#sheetTitle').innerText()) && /No rules yet/.test(await pg.locator('#frRows').innerText()));
 check('it explains that nothing is applied by itself', /never applied by itself/.test(await pg.locator('form[data-form=setFeeRules]').innerText()));

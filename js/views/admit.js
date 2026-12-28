@@ -5,6 +5,7 @@ import { S } from '../store.js';
 import { EXAMS, MODES, LANGS } from '../store.js';
 import { findSeats, conflictFor, validSlot, suggestFee, cfg } from '../engine.js';
 import { admitStudent, addWaitlist, setWaitStatus } from '../ops.js';
+import { checkAmount } from '../lib/charges.js';
 import { ic, register, forms, inputs, openSheet, closeSheet, sheetHead, field, options, hourSelect, seatSelect, toast, readForm, avatar } from '../ui.js';
 import { seatOptions } from './finder.js';
 
@@ -12,7 +13,7 @@ let adm = null, errors = [];
 const blank = (pre = {}) => {
   const { open, close } = cfg(), a = {
     name: '', phone: '', parentName: '', parentPhone: '', address: '', exam: 'UPSC', lang: S.settings.defaultLang, slots: [{ seat: '', start: Math.max(open, 6), end: Math.min(close, 14) }],
-    monthlyFee: '', feeTouched: false, joinYm: curYm(), notes: '', pinned: false, collect: true, amount: '', amountTouched: false, mode: S.settings.defaultMode, months: [curYm()], payNote: '', fromWait: null, ...pre,
+    monthlyFee: '', feeTouched: false, joinYm: curYm(), notes: '', pinned: false, collect: true, amount: '', amountTouched: false, mode: S.settings.defaultMode, months: [curYm()], payNote: '', admFee: false, admFeeAmount: String(S.settings.admissionFee || ''), admFeeMode: S.settings.defaultMode, fromWait: null, ...pre,
   };
   a.slots.forEach((_, i) => autoSeat(a, i)); return a;
 };
@@ -26,7 +27,7 @@ const totalHours = (a) => a.slots.reduce((t, s) => t + Math.max(0, s.end - s.sta
 function sync(f, ev) {
   const d = readForm(f), n = ev && ev.target ? ev.target.name : '';
   ['name', 'phone', 'parentName', 'parentPhone', 'address', 'exam', 'lang', 'notes', 'mode', 'payNote', 'joinYm'].forEach((k) => { if (k in d) adm[k] = d[k]; });
-  adm.pinned = !!d.pinned; adm.collect = !!d.collect;
+  adm.pinned = !!d.pinned; adm.collect = !!d.collect; adm.admFee = !!d.admFee; if ('admFeeAmount' in d) adm.admFeeAmount = d.admFeeAmount; if ('admFeeMode' in d) adm.admFeeMode = d.admFeeMode;
   if (n === 'monthlyFee') adm.feeTouched = true; if ('monthlyFee' in d) adm.monthlyFee = d.monthlyFee;
   if (n === 'amount') adm.amountTouched = true; if ('amount' in d) adm.amount = d.amount;
   adm.slots.forEach((s, i) => {
@@ -37,6 +38,7 @@ function sync(f, ev) {
   if (n === 'joinYm') adm.months = [adm.joinYm];
 }
 const feeNow = () => (adm.feeTouched && adm.monthlyFee !== '' ? Number(adm.monthlyFee) : suggestFee(totalHours(adm)));
+const admFeeNow = () => (adm.admFee && S.settings.admissionFee > 0 ? checkAmount(adm.admFeeAmount).amount || 0 : 0);
 const amountNow = () => (adm.amountTouched && adm.amount !== '' ? Number(adm.amount) : feeNow() * adm.months.length);
 
 function slotRow(sl, i) {
@@ -64,10 +66,12 @@ function render() {
     <div class="rounded-xl border border-line p-3"><label class="flex items-center gap-2 text-[13px] font-bold"><input type="checkbox" name="collect" ${a.collect ? 'checked' : ''} class="h-4 w-4 accent-[rgb(var(--acc))]"> Collect first payment now</label>
       ${a.collect ? html`<div class="lbl mt-3">Fee is for</div><div class="flex flex-wrap gap-1.5">${months.map((m) => html`<button type="button" class="fchip ${a.months.includes(m) ? 'on' : ''}" data-act="admMonth" data-ym="${m}">${ymLabel(m)}</button>`)}</div>
         <div class="mt-3 grid grid-cols-2 gap-3">${field('Amount (₹)', html`<input name="amount" class="field" inputmode="numeric" value="${a.amountTouched ? a.amount : amountNow()}">`)}${field('Paid by', html`<select name="mode" class="field">${options(MODES, a.mode)}</select>`)}</div>` : ''}</div>
+    ${S.settings.admissionFee > 0 ? html`<div class="rounded-xl border border-line p-3"><label class="flex items-center gap-2 text-[13px] font-bold"><input type="checkbox" name="admFee" ${a.admFee ? 'checked' : ''} class="h-4 w-4 accent-[rgb(var(--acc))]"> Take the admission fee</label>
+      ${a.admFee ? html`<div class="mt-3 grid grid-cols-2 gap-3">${field('Admission fee (₹)', html`<input name="admFeeAmount" class="field" inputmode="numeric" value="${a.admFeeAmount}" autocomplete="off">`, 'A one-time charge, separate from the monthly fee')}${field('Paid by', html`<select name="admFeeMode" class="field">${options(MODES, a.admFeeMode)}</select>`)}</div>` : ''}</div>` : ''}
     <details><summary class="cursor-pointer text-[13px] font-semibold text-mute">Parent, language, address and notes</summary><div class="mt-3 grid grid-cols-2 gap-3">${field('Parent name', html`<input name="parentName" class="field" value="${a.parentName}">`)}${field('Parent mobile', html`<input name="parentPhone" class="field" inputmode="tel" value="${a.parentPhone}">`)}
       ${field('Message language', html`<select name="lang" class="field">${options(Object.entries(LANGS), a.lang)}</select>`)}${field('Address / area', html`<input name="address" class="field" value="${a.address}">`)}${field('Notes', html`<textarea name="notes" class="field" rows="2">${a.notes}</textarea>`, '', 'col-span-2')}</div></details>
     ${errors.length ? html`<div class="rounded-xl border border-bad-bd bg-bad-bg p-3 text-xs font-semibold text-bad-fg">${errors.map((e) => html`<div>• ${e}</div>`)}</div>` : ''}
-    <button class="btn btn-p btn-block min-h-[46px]">${ic('user-plus', 16)}Admit${a.collect ? html` and collect <span class="money">${inr(amountNow())}</span>` : ''}</button></form>`;
+    <button class="btn btn-p btn-block min-h-[46px]">${ic('user-plus', 16)}Admit${a.collect || a.admFee ? html` and collect <span class="money">${inr((a.collect ? amountNow() : 0) + admFeeNow())}</span>` : ''}</button></form>`;
 }
 const refresh = () => openSheet(render, { size: 'wide' });
 function open(pre = {}) { adm = blank(pre); errors = []; refresh(); }
@@ -81,17 +85,20 @@ function validate() {
   if (a.slots.some((s, i) => a.slots.some((o, j) => j > i && Number(o.seat) === Number(s.seat) && overlaps(s.start, s.end, o.start, o.end)))) e.push('Two slots overlap on the same seat');
   if (!(feeNow() > 0)) e.push('Enter a monthly fee');
   if (a.collect && (!a.months.length || !(amountNow() > 0))) e.push('Choose the months and amount being paid');
+  if (a.admFee && S.settings.admissionFee > 0) { const c = checkAmount(a.admFeeAmount); if (c.error) e.push(`Admission fee: ${c.error.charAt(0).toLowerCase()}${c.error.slice(1)}`); }
   return e;
 }
 forms.admit = () => {
   errors = validate(); if (errors.length) { refresh(); return; }
   const a = adm, pay = a.collect ? { months: a.months, amount: amountNow(), mode: a.mode, note: a.payNote } : null;
-  const { student, payment } = admitStudent({ ...a, slots: a.slots.map((s) => ({ seat: Number(s.seat), start: s.start, end: s.end })), monthlyFee: feeNow() }, pay);
+  const extras = admFeeNow() > 0 ? { admission: { amount: admFeeNow(), mode: a.admFeeMode } } : {};
+  const { student, payment, charges } = admitStudent({ ...a, slots: a.slots.map((s) => ({ seat: Number(s.seat), start: s.start, end: s.end })), monthlyFee: feeNow() }, pay, extras);
   if (a.fromWait) setWaitStatus(a.fromWait, 'ADMITTED');
   adm = null;
   openSheet(() => html`${sheetHead('Admitted', 'The seat is booked')}<div class="flex flex-col items-center py-2 text-center">${avatar(student.name, 64)}<div class="mt-3 text-lg font-extrabold">${student.name}</div><div class="muted">${student.slots.map((s) => `Seat #${s.seat} · ${rangeLabel(s.start, s.end)}`).join(' · ')}</div>
-    ${payment ? html`<div class="chip chip-ok mt-3">${ic('check', 12)}${inr(payment.amount)} received · receipt ${payment.receiptNo}</div>` : html`<div class="chip chip-warn mt-3">No payment yet</div>`}</div>
-    <div class="mt-4 grid gap-2"><button class="btn btn-wa btn-block" data-act="msgStudio" data-tpl="${payment ? 'receipt' : 'welcome'}" data-ids="${student.id}">${ic('message-circle', 16)}Send ${payment ? 'receipt' : 'welcome message'} on WhatsApp</button>
+    ${payment ? html`<div class="chip chip-ok mt-3">${ic('check', 12)}${inr(payment.amount)} received · receipt ${payment.receiptNo}</div>` : charges.length ? '' : html`<div class="chip chip-warn mt-3">No payment yet</div>`}
+    ${charges.map((c) => html`<div class="chip chip-ok mt-2">${ic('check', 12)}${inr(c.amount)} admission fee · receipt ${c.receiptNo}</div>`)}</div>
+    <div class="mt-4 grid gap-2"><button class="btn btn-wa btn-block" data-act="msgStudio" data-tpl="${payment || charges.length ? 'receipt' : 'welcome'}" data-ids="${student.id}" ${payment || charges.length ? `data-pid="${(payment || charges[0]).id}"` : ''}>${ic('message-circle', 16)}Send ${payment || charges.length ? 'receipt' : 'welcome message'} on WhatsApp</button>
       <button class="btn btn-s btn-block" data-act="openStudent" data-id="${student.id}">Open profile</button><button class="btn btn-g btn-block" data-act="admit">Admit another student</button></div>`, { size: '' });
 };
 inputs.admSync = (f, ev) => { if (!adm) return; sync(f, ev); if (ev.type === 'change' && (ev.target.tagName === 'SELECT' || ev.target.type === 'checkbox') ) { errors = []; refresh(); } };

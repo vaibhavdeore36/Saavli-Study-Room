@@ -2,6 +2,7 @@
 import { S, mutate, dayLog } from './store.js';
 import { allocate, feeFor, paidMap, cashFlow, receiptByRef, usedRefs } from './engine.js';
 import { splitDiscount } from './lib/feerules.js';
+import { isCharge, kindInfo, CHARGE_MAX } from './lib/charges.js';
 import { uid, todayStr, curYm, rangeLabel, ymRunsLabel, inr, toMin, nowClock, phone10, plural } from './util.js';
 
 const slotText = (sl) => `#${sl.seat} ${rangeLabel(sl.start, sl.end)}`;
@@ -40,12 +41,14 @@ function discountPlan(st, months, amount, discount, among) {
 }
 
 function pushPayment(st, p) {
-  const months = [...new Set(p.months)].sort(), amount = Math.max(0, Math.round(p.amount)), discount = discountGiven(p);
+  const kind = isCharge(p) ? p.kind : ''; // a one-time charge (the admission fee) pays no month and takes no discount
+  const months = kind ? [] : [...new Set(p.months)].sort(), amount = Math.max(0, Math.round(p.amount)), discount = kind ? 0 : discountGiven(p);
   const plan = discount ? discountPlan(st, months, amount, discount, p.discountMonths) : null;
   const rec = {
     id: uid('pay'), date: p.date || todayStr(), amount, mode: p.mode || S.settings.defaultMode, months,
-    alloc: allocate(st, months, plan ? plan.need : amount), note: p.note || '', receiptNo: `SR-${String(++S.settings.receiptSeq).padStart(5, '0')}`, by: S.settings.actingAs,
+    alloc: kind ? {} : allocate(st, months, plan ? plan.need : amount), note: p.note || '', receiptNo: `SR-${String(++S.settings.receiptSeq).padStart(5, '0')}`, by: S.settings.actingAs,
   };
+  if (kind) rec.kind = kind;
   if (plan) { rec.discount = discount; rec.discBy = plan.by; rec.discNote = String(p.discountNote || 'Advance payment').replace(/\s+/g, ' ').trim().slice(0, 60); }
   // what ties a receipt to the bank: the reference of the transfer, who paid as the statement names them, and where the receipt came from
   if (p.ref) rec.ref = String(p.ref);
@@ -55,14 +58,21 @@ function pushPayment(st, p) {
 }
 
 /* ---------------- students ---------------- */
-export function admitStudent(d, pay = null) {
-  const st = makeStudent(d); let rec = null;
+/**
+ * Admit a student, with their first fee payment and, if asked, the admission fee, in ONE step (one Undo takes it all back).
+ * `extras.admission` = { amount, mode, date?, note? }. The admission fee is recorded before the fee payment, so the fee receipt stays the newest.
+ * Returns { student, payment, charges }: the fee receipt (or null) and the receipts of the one-time charges.
+ */
+export function admitStudent(d, pay = null, extras = {}) {
+  const st = makeStudent(d), adm = extras && extras.admission && extras.admission.amount > 0 ? extras.admission : null; let rec = null; const charges = [];
+  if (adm && !(Math.round(adm.amount) <= CHARGE_MAX)) throw new Error('That admission fee is too large. Check the zeros.'); // refused before anything is written
   mutate(() => {
     S.students.unshift(st);
     st.slots.forEach((sl) => seatLogAdd(sl.seat, st, 'Admitted', d.notes, sl));
+    if (adm) charges.push(pushPayment(st, { kind: 'admission', amount: adm.amount, mode: adm.mode, date: adm.date, note: adm.note }));
     if (pay && pay.months && pay.months.length && pay.amount > 0) rec = pushPayment(st, pay);
-  }, { log: { type: 'admit', text: `Admitted ${st.name} — ${st.slots.map(slotText).join(' & ')}`, ref: st.id } });
-  return { student: st, payment: rec };
+  }, { log: { type: 'admit', text: `Admitted ${st.name} — ${st.slots.map(slotText).join(' & ')}${adm ? `, with ${inr(Math.round(adm.amount))} admission fee` : ''}`, ref: st.id } });
+  return { student: st, payment: rec, charges };
 }
 
 export function editProfile(sid, patch) {
@@ -150,6 +160,22 @@ export function recordPayment(sid, p) {
   if (disc) discountPlan(st, [...new Set(p.months)].sort(), Math.max(0, Math.round(p.amount)), disc, p.discountMonths); // refuse a wrong discount before anything is written
   mutate(() => { rec = pushPayment(st, p); },
     { undo: 'Payment', log: { type: 'pay', text: `${inr(p.amount)} from ${st.name} (${p.mode || S.settings.defaultMode}) — ${ymRunsLabel(p.months)}${disc ? `, after a ${inr(disc)} advance discount` : ''}`, ref: sid } });
+  return rec;
+}
+/**
+ * Record a one-time charge received from a student (today: the admission fee) as one undoable step. p = { kind, amount, mode, date?, note?, ref? }.
+ * It is income in the month it is received and settles no month, so the student's balance does not move. Returns the receipt.
+ */
+export function recordCharge(sid, p) {
+  const st = find(sid); if (!st) throw new Error('That student no longer exists.');
+  if (!isCharge(p)) throw new Error('That kind of charge is not known.');
+  const amount = Math.round(Number(p.amount)), info = kindInfo(p);
+  if (!(amount > 0)) throw new Error('Enter an amount above zero.');
+  if (amount > CHARGE_MAX) throw new Error('That amount is too large. Check the zeros.');
+  const used = p.ref && receiptByRef(p.ref); if (used) throw new Error(`That bank reference is already on receipt ${used.p.receiptNo} of ${used.s.name}.`);
+  let rec;
+  mutate(() => { rec = pushPayment(st, { kind: p.kind, amount, mode: p.mode, date: p.date, note: p.note, ref: p.ref }); },
+    { undo: info.undo, log: { type: 'pay', text: `${inr(amount)} ${info.label.toLowerCase()} from ${st.name} (${p.mode || S.settings.defaultMode})`, ref: sid } });
   return rec;
 }
 export function voidPayment(sid, pid, reason) {

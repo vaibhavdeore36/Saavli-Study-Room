@@ -5,6 +5,7 @@ import { S, LANGS } from '../store.js';
 import { activeStudents, studentById, feeSummary, feeFor, churnList } from '../engine.js';
 import { mutate } from '../store.js';
 import { ic, register, inputs, openSheet, sheetHead, copyText, avatar, empty } from '../ui.js';
+import { kindInfo, isCharge } from '../lib/charges.js';
 
 const SAL = { en: (v) => `Namaste ${v.first},`, mr: (v) => `नमस्कार ${v.first},`, hi: (v) => `नमस्ते ${v.first},` };
 const SAL_PARENT = { en: (v) => `Namaste ${v.parent}, this is ${v.hall} regarding ${v.name}.`, mr: (v) => `नमस्कार ${v.parent}, ${v.hall} कडून ${v.name} बद्दल.`, hi: (v) => `नमस्ते ${v.parent}, ${v.hall} की ओर से ${v.name} के बारे में।` };
@@ -20,19 +21,33 @@ export const TPL = {
 };
 /** A receipt that came with an advance discount says so next to the amount, in the student's language. */
 const DISC = { en: (d) => ` (after a ${d} advance discount)`, mr: (d) => ` (${d} आगाऊ सवलतीनंतर)`, hi: (d) => ` (${d} अग्रिम भुगतान छूट के बाद)` };
+/** A receipt for a one-time charge (not a month's fee) has its own words: what it was for, and no months. */
+const WHAT = { admission: { en: 'the admission fee', mr: 'प्रवेश शुल्क', hi: 'प्रवेश शुल्क' } };
+const KIND_RECEIPT = {
+  en: 'Receipt {no}: {amount} received as {what} on {date} ({mode}). Thank you! - {hall}',
+  mr: 'पावती {no}: {what} म्हणून {amount} मिळाले ({date}, {mode}). धन्यवाद! - {hall}',
+  hi: 'रसीद {no}: {what} के रूप में {amount} प्राप्त ({date}, {mode}). धन्यवाद! - {hall}',
+};
 const PAY = { en: ['by UPI ({upi}) or cash at the desk', 'at the desk'], mr: ['UPI ({upi}) किंवा रोख रक्कम काउंटरवर', 'काउंटरवर'], hi: ['UPI ({upi}) या नकद काउंटर पर', 'काउंटर पर'] };
 
+/** The payment a receipt message is about: the one named, or the newest that is not void. */
+const payOf = (s, pid) => (pid ? s.payments.find((x) => x.id === pid) : s.payments.find((x) => !x.voided));
+/** The wording of a template for this student: a receipt for an admission fee reads differently from a receipt for a month's fee. */
+export function templateFor(tpl, s, lang, pid = null) {
+  const p = tpl === 'receipt' ? payOf(s, pid) : null;
+  return isCharge(p) ? KIND_RECEIPT[lang] : TPL[tpl][lang];
+}
 export function vars(s, tpl, lang, ctx = {}) {
   const f = feeSummary(s), sl = s.slots, pay = (S.settings.upiId ? PAY[lang][0] : PAY[lang][1]).replace('{upi}', S.settings.upiId);
-  const p = ctx.pid ? s.payments.find((x) => x.id === ctx.pid) : s.payments.find((x) => !x.voided);
+  const p = payOf(s, ctx.pid), kind = tpl === 'receipt' && isCharge(p) ? p.kind : '';
   const up = (s.feePlan || []).filter((x) => x.from >= curYm()).slice(-1)[0]; // the latest fee change from this month on, for the fee-change notice
   return { newFee: inr(up ? up.fee : f.fee), oldFee: inr(up ? feeFor(s, ymAdd(up.from, -1)) : f.fee), fromMonth: ymLabel(up ? up.from : curYm()), first: s.name.split(' ')[0], name: s.name, parent: (s.parentName || '').split(' ')[0] || { en: 'Sir/Madam', mr: 'सर/मॅडम', hi: 'महोदय/महोदया' }[lang], hall: S.settings.hallName, seat: sl.map((x) => x.seat).join(', '), time: sl.map((x) => rangeLabel(x.start, x.end)).join(', '),
-    fee: inr(f.fee), amount: tpl === 'receipt' && p ? inr(p.amount) + (p.discount > 0 ? DISC[lang](inr(p.discount)) : '') : tpl === 'due' ? inr(f.dueAmt || f.arrearsAmt || f.fee) : inr(f.arrearsAmt || f.fee), months: tpl === 'receipt' && p ? ymRunsLabel(p.months) : ymRunsLabel(f.arrearMonths), month: f.dueSoon[0] ? ymLabel(f.dueSoon[0].ym) : ymLabel(f.curMonth ? f.curMonth.ym : todayStr().slice(0, 7)),
+    fee: inr(f.fee), amount: tpl === 'receipt' && p ? inr(p.amount) + (p.discount > 0 ? DISC[lang](inr(p.discount)) : '') : tpl === 'due' ? inr(f.dueAmt || f.arrearsAmt || f.fee) : inr(f.arrearsAmt || f.fee), months: kind ? kindInfo(p).label : tpl === 'receipt' && p ? ymRunsLabel(p.months) : ymRunsLabel(f.arrearMonths), what: kind ? WHAT[kind][lang] : '', month: f.dueSoon[0] ? ymLabel(f.dueSoon[0].ym) : ymLabel(f.curMonth ? f.curMonth.ym : todayStr().slice(0, 7)),
     day: S.settings.feeDueDay, payHow: pay, upi: S.settings.upiId, no: p ? p.receiptNo : '', date: p ? fmtDate(p.date) : '', mode: p ? p.mode : '' };
 }
 const fill = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
 export function buildMessage(tpl, s, { lang = 'own', to = 'student', text = null, pid = null } = {}) {
-  const L = lang === 'own' ? (s.lang || 'en') : lang, v = vars(s, tpl, L, { pid }), body = text !== null && lang !== 'own' ? text : TPL[tpl][L];
+  const L = lang === 'own' ? (s.lang || 'en') : lang, v = vars(s, tpl, L, { pid }), body = text !== null && lang !== 'own' ? text : templateFor(tpl, s, L, pid);
   const greet = tpl === 'custom' && text !== null ? '' : (to === 'parent' && s.parentPhone ? SAL_PARENT[L](v) : SAL[L](v)) + ' ';
   return (greet + fill(body, v)).trim();
 }
@@ -62,7 +77,7 @@ function render() {
     ${single ? '' : html`<div class="lbl mt-3">Audience</div><div class="flex flex-wrap gap-1.5">${st.ids.length > 1 ? html`<button class="fchip ${st.aud === 'picked' ? 'on' : ''}" data-act="msgAud" data-aud="picked">Selected ${st.ids.length}</button>` : ''}${Object.entries(tokens).map(([k, l]) => html`<button class="fchip ${st.aud === k ? 'on' : ''}" data-act="msgAud" data-aud="${k}">${l}</button>`)}</div>`}
     <div class="lbl mt-3">Preview ${first ? html`<span class="normal-case text-faint">for ${first.name}</span>` : ''}</div>
     ${first ? html`<div id="msgPreview" class="rounded-2xl rounded-tl-sm border border-ok-bd bg-ok-bg p-3 text-[13px] leading-relaxed text-ink whitespace-pre-wrap">${text(first)}</div>` : html`<div class="muted rounded-xl border border-dashed border-line p-3">No one to message in this group right now.</div>`}
-    ${st.lang !== 'own' ? html`<details class="mt-2" ${st.tpl === 'custom' ? 'open' : ''}><summary class="cursor-pointer text-xs font-semibold text-acc-fg">Edit wording</summary><textarea class="field mt-2 text-[13px]" rows="4" data-input="msgText" aria-label="Message template">${st.text !== null ? st.text : TPL[st.tpl][st.lang]}</textarea><div class="muted mt-1">Use {first} {name} {amount} {months} {seat} {time} {hall}. Each person gets their own details.</div></details>` : ''}
+    ${st.lang !== 'own' ? html`<details class="mt-2" ${st.tpl === 'custom' ? 'open' : ''}><summary class="cursor-pointer text-xs font-semibold text-acc-fg">Edit wording</summary><textarea class="field mt-2 text-[13px]" rows="4" data-input="msgText" aria-label="Message template">${st.text !== null ? st.text : first ? templateFor(st.tpl, first, st.lang, st.pid) : TPL[st.tpl][st.lang]}</textarea><div class="muted mt-1">Use {first} {name} {amount} {months} {seat} {time} {hall}. Each person gets their own details.</div></details>` : ''}
     <div class="mt-4 flex items-center gap-2"><div class="text-[13px] font-bold">${plural(list.length, 'recipient')}</div><span class="muted">${Object.keys(sent).filter((id) => list.some((s) => s.id === id)).length} sent today</span>
       ${todo.length ? html`<button class="btn btn-wa btn-sm ml-auto" data-act="msgNext">${ic('send', 14)}Send next (${todo.length} left)</button>` : ''}${first ? html`<button class="btn btn-s btn-sm ${todo.length ? '' : 'ml-auto'}" data-act="msgCopy">${ic('copy', 14)}Copy</button>` : ''}</div>
     <div class="mt-2 max-h-[40dvh] space-y-1 overflow-y-auto">${list.length ? list.map((s) => { const ok = phoneOk(target(s)), done = !!sent[s.id]; return html`<div class="row flex items-center gap-3 py-2">${avatar(s.name, 34)}<div class="min-w-0 flex-1"><div class="pii truncate text-[13px] font-bold">${s.name}</div><div class="muted">${ok ? (st.to === 'parent' && s.parentPhone ? `Parent ${s.parentPhone}` : s.phone) : 'No valid number'}</div></div>

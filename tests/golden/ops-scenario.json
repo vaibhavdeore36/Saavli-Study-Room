@@ -398,6 +398,7 @@
     "Vaibhav",
     "Meera"
    ],
+   "admissionFee": 0,
    "advanceDiscounts": [],
    "backupFreqDays": 7,
    "churnDays": 5,

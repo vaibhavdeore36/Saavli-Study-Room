@@ -2,6 +2,7 @@
 // Everything is derived from the store; results are memoised per store revision + calendar day.
 import { S, meta } from './store.js';
 import { overlaps, ymAdd, ymIdx, ymFromIdx, curYm, todayStr, nowHour, sum, addDays, ymYear } from './util.js';
+import { isCharge } from './lib/charges.js';
 
 export const cfg = () => ({ seats: S.settings.totalSeats, open: S.settings.openHour, close: S.settings.closeHour, dueDay: S.settings.feeDueDay });
 
@@ -124,8 +125,15 @@ export function paidMap(s) {
 /** Rupees of advance discount given on a student's live payments: the months were settled at the full fee, with this much less in cash. */
 const pos = (v) => (Number.isFinite(v) && v > 0 ? v : 0); // a hand-edited backup may hold anything: only a positive number counts
 export const discountTotal = (s) => sum(s.payments.filter((p) => !p.voided), (p) => pos(p.discount));
-/** What a payment earns for month `ym` in the accrual view: what it settles there at the full fee, less the discount given for that month. */
-export const earnedIn = (p, ym) => (p.voided ? 0 : Math.max(0, pos(p.alloc && p.alloc[ym]) - pos(p.discBy && p.discBy[ym])));
+/**
+ * What a payment earns for month `ym` in the accrual view: what it settles there at the full fee, less the discount given for that month.
+ * A one-time charge (the admission fee) pays no month: it earns its whole amount in the month it was received.
+ */
+export const earnedIn = (p, ym) => {
+  if (p.voided) return 0;
+  if (isCharge(p)) return String(p.date).slice(0, 7) === ym ? pos(p.amount) : 0;
+  return Math.max(0, pos(p.alloc && p.alloc[ym]) - pos(p.discBy && p.discBy[ym]));
+};
 export function spellMonths(s, upTo = curYm()) {
   const set = new Set();
   for (const sp of s.spells) {
