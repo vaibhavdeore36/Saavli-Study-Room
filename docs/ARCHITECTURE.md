@@ -111,6 +111,22 @@ A new money rule is easy to get wrong in the books, so the aim is to teach the e
 
 The shape to copy for any rule that touches the money: **put it inside a record the books already understand -> guard it in the op, before anything is written -> make every number that reads the record go through one small helper.**
 
+## A worked example: money you hold for someone (the security deposit)
+
+A deposit cannot live inside a payment: every payment is income, and a deposit is not. So it is the one money record that gets **a list of its own**, and the rest of the app is taught only what that list means (`docs/FEE-RULES.md` explains it for users).
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| The idea | `js/ops.js` (`takeDeposit`, `settleDeposit`, `voidDeposit`) | An optional `deposits` list on the student: `in` when taken, `out` when settled. A settlement does not invent a new kind of income: it **makes ordinary payments** (the fees it pays, in the usual `alloc` form, and an amount kept) and flags them `fromDeposit`, so balances, arrears, Revenue and statement matching are right without a change. Cancelling a settlement voids exactly the payments it made. |
+| Rules | `js/lib/charges.js` | Pure: what is held (`heldOf`, which counts only valid positive amounts), what a settlement may do (`settleCheck`, with every refusal in plain words), and how a deposit record reads as a receipt (`asReceipt`, `refundRows`). It imports nothing from the app except the rupee formatter. |
+| The guards | `js/ops.js` | Everything is checked **before** `mutate`: a refusal writes nothing. A student who holds a deposit cannot be deleted; a payment made from a deposit cannot be voided alone; a deposit already settled cannot be cancelled first. |
+| Cash | `js/engine.js` (`cashFlow`, `depositsHeld`) | The drawer is the one number that must count money that is **not** income: `cashFlow` keeps collections (payments) and the drawer (collections, deposits taken, refunds paid) as separate figures, and skips payments made from a deposit so the same money is never counted twice. |
+| Words | `js/core/explain.js`, `js/views/receipt.js`, `js/views/msg.js` | History, the receipt, the refund voucher and the WhatsApp text (three languages) each learned the deposit through the same kind table, not through special cases. |
+| Screens | `js/views/deposits.js` (and small additions to the profile, Admit, Revenue, Today, day close and Mark as left) | The card, the settle sheet that follows what is typed without redrawing, the list of deposits held, and two entries in the registry (an attention card and a search command) so Today and search needed no change of their own. |
+| Tests | `tests/deposit.test.mjs`, `tests/e2e/deposit.mjs`, `tests/e2e/a11y.mjs` | Rules and books in Node; the whole flow in a browser; the screens scanned for accessibility. |
+
+The shape to copy for money that is **not** income: **give it a list of its own -> let a settlement turn into ordinary records instead of inventing new ones -> keep "what the drawer holds" and "what was earned" as two different numbers.**
+
 ## Data formats and upgrades
 
 The stored data carries a format number, `schema` (`SCHEMA` in `store.js`, currently 13, the first). `core/migrations.js` holds the steps that turn format N into N + 1:

@@ -140,7 +140,7 @@ await closeAll();
 // 6 Collect: the link to the admission fee, and the Back arrow after changing months
 await act('openStudent', { id: owing.id }); await pg.waitForSelector('#sheetRoot [data-act=collectFee]'); await settle();
 await pg.click('#sheetRoot .sheet [data-act=collectFee]'); await pg.waitForSelector('form[data-form=collect]'); await settle();
-check('Collect has a link "Admission fee instead?"', await pg.locator('#sheetRoot [data-act=charges]').count() === 1 && /Admission fee instead\?/.test(await pg.locator('#sheetRoot').innerText()));
+check('Collect has a link "Admission fee or deposit instead?"', await pg.locator('#sheetRoot [data-act=charges]').count() === 1 && /Admission fee or deposit instead\?/.test(await pg.locator('#sheetRoot').innerText()));
 const chip = pg.locator('form[data-form=collect] [data-act=collectMonth]').first();
 await chip.click(); await settle(); await pg.locator('form[data-form=collect] [data-act=collectMonth]').first().click(); await settle();
 await pg.click('#sheetRoot [data-act=sheetBack]'); await settle();

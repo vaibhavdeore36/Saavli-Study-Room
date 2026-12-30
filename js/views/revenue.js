@@ -4,7 +4,7 @@
 // multi-month payment into its first month, here every rupee lands where it belongs).
 import { html, raw, inr, rupee, curYm, sum, pct, plural, fmtDate, ymLabelFull, ymRunsLabel, toCSV, downloadText, todayStr, isUtr } from '../util.js';
 import { S } from '../store.js';
-import { allPayments, allExpenses, inSpell, yearOptions, monthlyRunRate, feeSummary, monthDueCollected, earnedIn } from '../engine.js';
+import { allPayments, allExpenses, inSpell, yearOptions, monthlyRunRate, feeSummary, monthDueCollected, earnedIn, depositsHeld } from '../engine.js';
 import { ic, register, inputs, rerender, openSheet, sheetHead, empty, options } from '../ui.js';
 import { sectionTitle, progress, duesTotal } from '../parts.js';
 import { kindLabel } from '../lib/charges.js';
@@ -45,7 +45,7 @@ function render() {
   const rows = series(), now = curYm(), upto = rows.filter((r) => r.ym <= now), pays = yearPays(), exps = yearExps();
   const totalRev = sum(rows, (r) => r.rev), totalExp = sum(rows, (r) => r.exp), net = totalRev - totalExp, margin = totalRev ? Math.round((net / totalRev) * 100) : 0;
   const dueAll = sum(upto, (r) => r.due), gotAll = sum(upto, (r) => r.got), rate = dueAll ? pct(gotAll, dueAll) : null;
-  const owed = duesTotal(), modes = byMode(pays), given = sum(pays, ({ p }) => (p.discount > 0 ? p.discount : 0)), best = rows.reduce((b, r) => (r.rev > b.rev ? r : b), rows[0]);
+  const owed = duesTotal(), dh = depositsHeld(), modes = byMode(pays), given = sum(pays, ({ p }) => (p.discount > 0 ? p.discount : 0)), best = rows.reduce((b, r) => (r.rev > b.rev ? r : b), rows[0]);
   return html`<section class="sec">
     <div class="flex flex-wrap items-start gap-x-3 gap-y-2.5"><div class="min-w-0 flex-1 basis-56"><h2 class="sec-t">Revenue, Collections &amp; Net Surplus (₹)</h2><p class="sec-s">Money in, money out and what is left, month by month.</p></div>
       <div class="flex w-full items-center gap-2 sm:w-auto"><select class="field field-sm flex-1 sm:!w-24 sm:flex-none" data-change="rvYear" aria-label="Year">${options(yearOptions().map((y) => [y, y]), rv.year)}</select><button class="btn btn-d btn-sm flex-1 sm:flex-none" data-act="rvExport">${ic('download', 14)}Export</button></div></div>
@@ -57,7 +57,7 @@ function render() {
       ${tile('Net surplus', rupee(net), net < 0 ? 'Running at a loss' : 'Collected minus expenses', net < 0 ? T.bad : T.acc)}
       ${tile('Pending arrears', rupee(owed.amt), owed.n ? html`Receivable · ${plural(owed.n, 'student')}` : 'Receivable · all clear', T.info, 'openDues', 'ARREARS')}</div>
     <div class="mt-3 flex flex-wrap gap-1.5">${modes.map(([m, v]) => html`<span class="chip ${m === 'UPI' ? 'chip-info' : m === 'Cash' ? 'chip-ok' : 'chip-acc'} !px-3 !py-1.5 !text-[12px]">${m}: ${rupee(v)}</span>`)}
-      <span class="chip ${margin >= 0 ? 'chip-warn' : 'chip-bad'} !px-3 !py-1.5 !text-[12px]">Net margin: ${totalRev ? `${margin}%` : '-'}</span><span class="chip chip-mute !px-3 !py-1.5 !text-[12px]">Collection rate: ${rate === null ? '-' : `${rate}%`}</span>${given ? html`<span class="chip chip-mute !px-3 !py-1.5 !text-[12px]">Advance discounts given: ${rupee(given)}</span>` : ''}</div>
+      <span class="chip ${margin >= 0 ? 'chip-warn' : 'chip-bad'} !px-3 !py-1.5 !text-[12px]">Net margin: ${totalRev ? `${margin}%` : '-'}</span><span class="chip chip-mute !px-3 !py-1.5 !text-[12px]">Collection rate: ${rate === null ? '-' : `${rate}%`}</span>${given ? html`<span class="chip chip-mute !px-3 !py-1.5 !text-[12px]">Advance discounts given: ${rupee(given)}</span>` : ''}${dh.total > 0 ? html`<button class="chip chip-info max-w-full !whitespace-normal !px-3 !py-1.5 !text-left !text-[12px]" data-act="depList">${ic('piggy-bank', 12)}<span class="min-w-0">Deposits held, not income: ${rupee(dh.total)} · ${plural(dh.n, 'student')}</span></button>${dh.leftN ? html`<button class="chip chip-warn !px-3 !py-1.5 !text-[12px]" data-act="depList">${dh.leftN} left, to settle</button>` : ''}` : ''}</div>
     <p class="muted mt-2 px-0.5">Monthly run-rate ${rupee(monthlyRunRate())}${best.rev ? html` · best month ${best.label} ${rupee(best.rev)}` : ''}</p>
     <div class="card mt-3 p-3.5"><div class="mb-2 text-[13px] font-bold">Monthly Revenue vs Expenses</div><div class="relative h-56"><canvas id="chRev" role="img" aria-label="Monthly revenue against expenses with the net line"></canvas></div></div>
     ${sectionTitle('Month-by-Month Revenue Ledger', html`<span class="whitespace-nowrap text-[12px] font-extrabold text-faint">in ₹</span>`)}

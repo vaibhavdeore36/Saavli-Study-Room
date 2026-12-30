@@ -11,6 +11,7 @@
 // A match is only ever a proposal. Nothing is recorded until the owner accepts it.
 import { S } from '../store.js';
 import { feeSummary, feeFor, inSpell } from '../engine.js';
+import { liveDeposits, asReceipt } from './charges.js';
 import { curYm, daysBetween, phone10, ymAdd, ymRunsLabel } from '../util.js';
 
 /** How far a receipt's date may be from the bank's date: the owner may record a payment a few days later (5) or a little before it shows (3). */
@@ -149,6 +150,8 @@ export function matchAll({ credits, range = null } = {}) {
     if (p.voided) continue;
     if (p.ref) refs.set(p.ref, { s, p }); else if (p.mode !== 'Cash') (loose.get(p.amount) || loose.set(p.amount, []).get(p.amount)).push({ s, p });
   }
+  // a deposit taken (or refunded) by transfer carries its reference too, so that credit counts as recorded; it is never offered as a fee to link to
+  for (const s of S.students) for (const d of liveDeposits(s)) if (d.ref) refs.set(d.ref, { s, p: asReceipt(d) });
   const items = credits.map((c, n) => ({ credit: c, n, kind: 'none', pick: null, cands: [], booked: null, done: null, repeat: !!c.again, shared: false }));
   const byStudent = items.map(() => new Map()); // credit -> student id -> identity strength, for linking to receipts below
 

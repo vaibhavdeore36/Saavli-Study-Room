@@ -1,8 +1,8 @@
 // ops.js - every write to the data goes through here (validated, audit-logged, undoable where it matters).
 import { S, mutate, dayLog } from './store.js';
-import { allocate, feeFor, paidMap, cashFlow, receiptByRef, usedRefs } from './engine.js';
+import { allocate, feeFor, paidMap, feeSummary, cashFlow, receiptByRef, usedRefs } from './engine.js';
 import { splitDiscount } from './lib/feerules.js';
-import { isCharge, kindInfo, CHARGE_MAX } from './lib/charges.js';
+import { isCharge, kindInfo, heldOf, settleCheck, CHARGE_MAX } from './lib/charges.js';
 import { uid, todayStr, curYm, rangeLabel, ymRunsLabel, inr, toMin, nowClock, phone10, plural } from './util.js';
 
 const slotText = (sl) => `#${sl.seat} ${rangeLabel(sl.start, sl.end)}`;
@@ -40,15 +40,19 @@ function discountPlan(st, months, amount, discount, among) {
   return { by: splitDiscount(needs, discount), need };
 }
 
+/** The next receipt number. Payments and deposit records share one sequence, so every document the hall hands out has its own number. */
+const nextReceiptNo = () => `SR-${String(++S.settings.receiptSeq).padStart(5, '0')}`;
+
 function pushPayment(st, p) {
   const kind = isCharge(p) ? p.kind : ''; // a one-time charge (the admission fee) pays no month and takes no discount
   const months = kind ? [] : [...new Set(p.months)].sort(), amount = Math.max(0, Math.round(p.amount)), discount = kind ? 0 : discountGiven(p);
   const plan = discount ? discountPlan(st, months, amount, discount, p.discountMonths) : null;
   const rec = {
     id: uid('pay'), date: p.date || todayStr(), amount, mode: p.mode || S.settings.defaultMode, months,
-    alloc: kind ? {} : allocate(st, months, plan ? plan.need : amount), note: p.note || '', receiptNo: `SR-${String(++S.settings.receiptSeq).padStart(5, '0')}`, by: S.settings.actingAs,
+    alloc: kind ? {} : allocate(st, months, plan ? plan.need : amount), note: p.note || '', receiptNo: nextReceiptNo(), by: S.settings.actingAs,
   };
   if (kind) rec.kind = kind;
+  if (p.fromDeposit) rec.fromDeposit = String(p.fromDeposit); // made when a deposit was settled: it holds no new money, and only cancelling the settlement can void it
   if (plan) { rec.discount = discount; rec.discBy = plan.by; rec.discNote = String(p.discountNote || 'Advance payment').replace(/\s+/g, ' ').trim().slice(0, 60); }
   // what ties a receipt to the bank: the reference of the transfer, who paid as the statement names them, and where the receipt came from
   if (p.ref) rec.ref = String(p.ref);
@@ -56,23 +60,34 @@ function pushPayment(st, p) {
   if (p.src) rec.src = p.src;
   st.payments.unshift(rec); return rec;
 }
+/** A security deposit taken: a record in the student's deposit list (newest first). It is held for the student, not earned. */
+function pushDeposit(st, d) {
+  const rec = { id: uid('dep'), kind: 'in', date: d.date || todayStr(), amount: Math.max(0, Math.round(d.amount)), mode: d.mode || S.settings.defaultMode, note: d.note || '', receiptNo: nextReceiptNo(), by: S.settings.actingAs };
+  if (d.ref) rec.ref = String(d.ref);
+  if (!Array.isArray(st.deposits)) st.deposits = [];
+  st.deposits.unshift(rec); return rec;
+}
 
 /* ---------------- students ---------------- */
 /**
- * Admit a student, with their first fee payment and, if asked, the admission fee, in ONE step (one Undo takes it all back).
- * `extras.admission` = { amount, mode, date?, note? }. The admission fee is recorded before the fee payment, so the fee receipt stays the newest.
- * Returns { student, payment, charges }: the fee receipt (or null) and the receipts of the one-time charges.
+ * Admit a student, with their first fee payment and, if asked, the admission fee and a security deposit, in ONE step (one Undo takes it all back).
+ * `extras.admission` and `extras.deposit` = { amount, mode, date?, note? }. They are recorded before the fee payment, so the fee receipt stays the newest.
+ * Returns { student, payment, charges, deposit }: the fee receipt (or null), the receipts of the one-time charges, and the deposit record (or null).
  */
 export function admitStudent(d, pay = null, extras = {}) {
-  const st = makeStudent(d), adm = extras && extras.admission && extras.admission.amount > 0 ? extras.admission : null; let rec = null; const charges = [];
+  const st = makeStudent(d), adm = extras && extras.admission && extras.admission.amount > 0 ? extras.admission : null, dep = extras && extras.deposit && extras.deposit.amount > 0 ? extras.deposit : null;
+  let rec = null, deposit = null; const charges = [];
   if (adm && !(Math.round(adm.amount) <= CHARGE_MAX)) throw new Error('That admission fee is too large. Check the zeros.'); // refused before anything is written
+  if (dep && !(Math.round(dep.amount) <= CHARGE_MAX)) throw new Error('That security deposit is too large. Check the zeros.');
+  const also = [adm ? `${inr(Math.round(adm.amount))} admission fee` : '', dep ? `${inr(Math.round(dep.amount))} security deposit` : ''].filter(Boolean);
   mutate(() => {
     S.students.unshift(st);
     st.slots.forEach((sl) => seatLogAdd(sl.seat, st, 'Admitted', d.notes, sl));
     if (adm) charges.push(pushPayment(st, { kind: 'admission', amount: adm.amount, mode: adm.mode, date: adm.date, note: adm.note }));
+    if (dep) deposit = pushDeposit(st, { amount: dep.amount, mode: dep.mode, date: dep.date, note: dep.note });
     if (pay && pay.months && pay.months.length && pay.amount > 0) rec = pushPayment(st, pay);
-  }, { log: { type: 'admit', text: `Admitted ${st.name} — ${st.slots.map(slotText).join(' & ')}${adm ? `, with ${inr(Math.round(adm.amount))} admission fee` : ''}`, ref: st.id } });
-  return { student: st, payment: rec, charges };
+  }, { log: { type: 'admit', text: `Admitted ${st.name} — ${st.slots.map(slotText).join(' & ')}${also.length ? `, with ${also.join(' and ')}` : ''}`, ref: st.id } });
+  return { student: st, payment: rec, charges, deposit };
 }
 
 export function editProfile(sid, patch) {
@@ -149,7 +164,9 @@ export function rejoin(sid, { slots, joinYm, fee }) {
   }, { log: { type: 'rejoin', text: `${find(sid)?.name} rejoined`, ref: sid } });
 }
 export function deleteStudent(sid) {
-  const st = find(sid); mutate(() => { S.students = S.students.filter((x) => x.id !== sid); }, { undo: `Deleted ${st.name}`, log: { type: 'delete', text: `Deleted ${st.name}` } });
+  const st = find(sid), held = heldOf(st);
+  if (held > 0) throw new Error(`${st.name} still has a security deposit of ${inr(held)} to settle. Settle it (or cancel it) before deleting the record.`);
+  mutate(() => { S.students = S.students.filter((x) => x.id !== sid); }, { undo: `Deleted ${st.name}`, log: { type: 'delete', text: `Deleted ${st.name}` } });
 }
 
 /* ---------------- payments ---------------- */
@@ -168,7 +185,7 @@ export function recordPayment(sid, p) {
  */
 export function recordCharge(sid, p) {
   const st = find(sid); if (!st) throw new Error('That student no longer exists.');
-  if (!isCharge(p)) throw new Error('That kind of charge is not known.');
+  if (!isCharge(p) || !kindInfo(p).byHand) throw new Error('That kind of charge is not known.');
   const amount = Math.round(Number(p.amount)), info = kindInfo(p);
   if (!(amount > 0)) throw new Error('Enter an amount above zero.');
   if (amount > CHARGE_MAX) throw new Error('That amount is too large. Check the zeros.');
@@ -179,8 +196,69 @@ export function recordCharge(sid, p) {
   return rec;
 }
 export function voidPayment(sid, pid, reason) {
+  const hit = find(sid)?.payments.find((x) => x.id === pid);
+  if (hit && hit.fromDeposit) throw new Error('This receipt was made when a deposit was settled. Cancel the settlement instead.');
   mutate(() => { const st = find(sid), p = st.payments.find((x) => x.id === pid); p.voided = true; p.voidReason = reason || ''; p.voidedAt = todayStr(); p.voidedBy = S.settings.actingAs; },
     { undo: 'Payment void', log: { type: 'void', text: `Voided receipt ${find(sid)?.payments.find((x) => x.id === pid)?.receiptNo} of ${find(sid)?.name}${reason ? ` (${reason})` : ''}`, ref: sid } });
+}
+
+/* ---------------- security deposit ---------------- */
+/**
+ * Take a security deposit from a student, as one undoable step. p = { amount, mode, date?, note?, ref? }.
+ * The deposit is held for the student and owed back: it is not income and it changes no fee balance. Returns the deposit record.
+ */
+export function takeDeposit(sid, p) {
+  const st = find(sid); if (!st) throw new Error('That student no longer exists.');
+  const amount = Math.round(Number(p.amount));
+  if (!(amount > 0)) throw new Error('Enter an amount above zero.');
+  if (amount > CHARGE_MAX) throw new Error('That amount is too large. Check the zeros.');
+  const used = p.ref && receiptByRef(p.ref); if (used) throw new Error(`That bank reference is already on receipt ${used.p.receiptNo} of ${used.s.name}.`);
+  let rec;
+  mutate(() => { rec = pushDeposit(st, { amount, mode: p.mode, date: p.date, note: p.note, ref: p.ref }); },
+    { undo: 'Security deposit', log: { type: 'pay', text: `${inr(amount)} security deposit from ${st.name} (${p.mode || S.settings.defaultMode})`, ref: sid } });
+  return rec;
+}
+/** What a student owes in fees right now, oldest month first: the months a deposit may be used for. */
+export function unpaidMonths(st) { return feeSummary(st).rows.filter((r) => (r.st === 'ARREAR' || r.st === 'DUE') && r.bal > 0).sort((a, b) => a.ym.localeCompare(b.ym)); }
+/**
+ * Settle a student's security deposit as ONE undoable step: some of it may pay fees they still owe (the oldest months first), some may be kept for a
+ * reason, and the rest is handed back. p = { apply, keep, why, mode, date?, note?, ref? }. Returns the settlement record.
+ * Money that pays fees or is kept becomes ordinary payments marked `fromDeposit` (so it is income, and the balances move); only the refund leaves the books.
+ * Every number is checked first (settleCheck): a wrong one is refused and nothing is written.
+ */
+export function settleDeposit(sid, p = {}) {
+  const st = find(sid); if (!st) throw new Error('That student no longer exists.');
+  const held = heldOf(st), rows = unpaidMonths(st), dues = rows.reduce((a, r) => a + r.bal, 0);
+  const chk = settleCheck({ held, dues, apply: p.apply, keep: p.keep, why: p.why }); if (chk.error) throw new Error(chk.error);
+  const { applied, kept, refund, why } = chk, date = p.date || todayStr();
+  const used = refund > 0 && p.ref && receiptByRef(p.ref); if (used) throw new Error(`That bank reference is already on receipt ${used.p.receiptNo} of ${used.s.name}.`);
+  const months = []; let left = applied; for (const r of rows) { if (left <= 0) break; months.push(r.ym); left -= r.bal; } // the oldest months the amount reaches
+  const said = [applied > 0 ? `${inr(applied)} paid fees` : '', kept > 0 ? `${inr(kept)} kept (${why})` : '', refund > 0 ? `${inr(refund)} refunded (${p.mode || S.settings.defaultMode})` : ''].filter(Boolean);
+  let rec;
+  mutate(() => {
+    const id = uid('dep'), pids = [];
+    if (applied > 0) pids.push(pushPayment(st, { months, amount: applied, mode: 'Other', date, note: 'Paid from security deposit', fromDeposit: id }).id);
+    if (kept > 0) pids.push(pushPayment(st, { kind: 'kept', amount: kept, mode: 'Other', date, note: why, fromDeposit: id }).id);
+    rec = { id, kind: 'out', date, amount: held, mode: refund > 0 ? (p.mode || S.settings.defaultMode) : 'Other', note: p.note || '', receiptNo: nextReceiptNo(), by: S.settings.actingAs, calc: { applied, kept, refund, why }, pids };
+    if (refund > 0 && p.ref) rec.ref = String(p.ref);
+    st.deposits.unshift(rec); // held > 0, so the list exists
+  }, { undo: 'Deposit settled', log: { type: 'pay', text: `Deposit of ${inr(held)} settled for ${st.name}: ${said.join(', ') || 'nothing to return'}`, ref: sid } });
+  return rec;
+}
+/**
+ * Cancel a deposit record (a deposit taken, or a settlement) with a reason; the record stays, struck through. A deposit that has been settled since
+ * cannot be cancelled until its settlement is. Cancelling a settlement also cancels the fee payments and the kept amount it made, so the deposit is held again.
+ */
+export function voidDeposit(sid, did, reason = '') {
+  const st = find(sid), list = st && Array.isArray(st.deposits) ? st.deposits : [], d = list.find((x) => x.id === did);
+  if (!d) throw new Error('That deposit record no longer exists.');
+  if (d.voided) throw new Error('That record is already cancelled.');
+  if (d.kind === 'in' && list.slice(0, list.indexOf(d)).some((x) => x.kind === 'out' && !x.voided)) throw new Error('This deposit has been settled since. Cancel the settlement first.');
+  const what = d.kind === 'in' ? 'deposit' : 'settlement';
+  mutate(() => {
+    d.voided = true; d.voidReason = reason || ''; d.voidedAt = todayStr(); d.voidedBy = S.settings.actingAs;
+    if (d.kind === 'out') for (const pid of d.pids || []) { const p = st.payments.find((x) => x.id === pid); if (p && !p.voided) { p.voided = true; p.voidReason = 'Deposit settlement cancelled'; p.voidedAt = todayStr(); p.voidedBy = S.settings.actingAs; } }
+  }, { undo: d.kind === 'in' ? 'Deposit cancelled' : 'Settlement cancelled', log: { type: 'void', text: `Cancelled ${what} ${d.receiptNo} of ${st.name}${reason ? ` (${reason})` : ''}`, ref: sid } });
 }
 
 /* ---------------- bank statement ---------------- */
@@ -274,8 +352,8 @@ export function markManyPresent(date, sids) { mutate(() => { const d = (S.attend
 export function finishRollCall(date) { mutate(() => { (S.attendance[date] ||= {})._done = true; }, { reason: 'attendance' }); }
 
 export function closeDay(date, { counted, float, note }) {
-  const cf = cashFlow(date), expected = Math.round(float + cf.cashIn - cf.cashOut);
-  mutate(() => { S.dayClose[date] = { date, float, cashIn: cf.cashIn, cashOut: cf.cashOut, expected, counted, diff: counted - expected, note: note || '', by: S.settings.actingAs, at: new Date().toISOString() }; },
+  const cf = cashFlow(date), expected = Math.round(float + cf.drawerIn - cf.drawerOut); // the drawer also holds deposits taken in cash, and gives back refunds
+  mutate(() => { S.dayClose[date] = { date, float, cashIn: cf.drawerIn, cashOut: cf.drawerOut, expected, counted, diff: counted - expected, note: note || '', by: S.settings.actingAs, at: new Date().toISOString() }; },
     { log: { type: 'close', text: `Day closed ${date}: counted ${inr(counted)} vs expected ${inr(expected)}` } });
 }
 const patchSettings = (patch) => { for (const [k, v] of Object.entries(patch)) { if (k === 'rateCard') S.settings.rateCard = { ...S.settings.rateCard, ...v }; else S.settings[k] = v; } };

@@ -1,6 +1,7 @@
 // feerules.js - Settings > "Fee rules": the discounts and charges the hall gives or takes by hand. The advance-payment discount is a list of
-// rules like "3 months together = 5% off"; the usual admission fee is one amount. Nothing is applied by itself: the Collect screen offers the discount,
-// the Admit form and the student's profile offer the admission fee, and the owner decides for each student (and can change the amount there).
+// rules like "3 months together = 5% off"; the usual admission fee and the usual security deposit are one amount each. Nothing is applied by itself: the
+// Collect screen offers the discount, the Admit form and the student's profile offer the admission fee and the deposit, and the owner decides for each
+// student (and can change the amount there).
 // Nothing is saved until Save.
 import { html, inr, plural } from '../util.js';
 import { S } from '../store.js';
@@ -12,9 +13,10 @@ import { checkAmount } from '../lib/charges.js';
 
 let rows = null; // the rules as typed: [{ months, pct }], text until Save
 let admission = ''; // the usual admission fee as typed (text until Save; empty = none)
+let deposit = ''; // the usual security deposit as typed
 
 const fromSaved = () => S.settings.advanceDiscounts.map((t) => ({ months: String(t.months), pct: String(t.pct) }));
-const sync = (f) => { rows = [...f.querySelectorAll('[name=months]')].map((m, i) => ({ months: m.value, pct: f.querySelectorAll('[name=pct]')[i].value })); if (f.elements.admissionFee) admission = f.elements.admissionFee.value; };
+const sync = (f) => { rows = [...f.querySelectorAll('[name=months]')].map((m, i) => ({ months: m.value, pct: f.querySelectorAll('[name=pct]')[i].value })); if (f.elements.admissionFee) admission = f.elements.admissionFee.value; if (f.elements.depositAmount) deposit = f.elements.depositAmount.value; };
 
 /** What the rules mean at the default fee, so the owner sees rupees and not just percentages. */
 function example() {
@@ -39,6 +41,9 @@ function sheet() {
       <section class="card p-3" aria-labelledby="frAdm"><h3 id="frAdm" class="text-sm font-bold">Admission fee</h3>
         <p class="muted mt-1">A one-time fee, separate from the monthly fee. The Admit form offers it with a tick box, and the student's profile can take it later. It is never added by itself, and you can change the amount for each student.</p>
         <div class="mt-3">${field('Usual admission fee (₹)', html`<input name="admissionFee" class="field" inputmode="numeric" value="${admission}" autocomplete="off" placeholder="Leave empty if you take none">`, 'It counts as income in the month you receive it. It does not change anyone\'s monthly balance.')}</div></section>
+      <section class="card p-3" aria-labelledby="frDep"><h3 id="frDep" class="text-sm font-bold">Security deposit</h3>
+        <p class="muted mt-1">Money you hold for a student and give back when they leave. The Admit form offers it with a tick box, and the student's profile can take it later. When they leave you settle it: some can pay unpaid fees, some can be kept for a reason you write down, and the rest is handed back.</p>
+        <div class="mt-3">${field('Usual security deposit (₹)', html`<input name="depositAmount" class="field" inputmode="numeric" value="${deposit}" autocomplete="off" placeholder="Leave empty if you take none">`, 'It is not income: it never shows in Revenue and does not change anyone\'s monthly balance.')}</div></section>
       <button class="btn btn-p btn-block">Save fee rules</button>
     </form>`;
 }
@@ -49,19 +54,22 @@ forms.setFeeRules = (f) => {
   if (r.error) return toast(r.error, { type: 'bad', ms: 6000 });
   const fee = checkAmount(admission, { blankOk: true });
   if (fee.error) return toast(`Admission fee: ${fee.error.charAt(0).toLowerCase()}${fee.error.slice(1)}`, { type: 'bad', ms: 6000 });
-  const tiersChanged = JSON.stringify(r.tiers) !== JSON.stringify(S.settings.advanceDiscounts), feeChanged = fee.amount !== S.settings.admissionFee, said = [];
-  if (tiersChanged || !feeChanged) said.push(r.tiers.length ? `Advance-payment discount set: ${r.tiers.map(tierText).join('; ')}` : 'Advance-payment discount switched off');
+  const dep = checkAmount(deposit, { blankOk: true });
+  if (dep.error) return toast(`Security deposit: ${dep.error.charAt(0).toLowerCase()}${dep.error.slice(1)}`, { type: 'bad', ms: 6000 });
+  const tiersChanged = JSON.stringify(r.tiers) !== JSON.stringify(S.settings.advanceDiscounts), feeChanged = fee.amount !== S.settings.admissionFee, depChanged = dep.amount !== S.settings.depositAmount, said = [];
+  if (tiersChanged || !(feeChanged || depChanged)) said.push(r.tiers.length ? `Advance-payment discount set: ${r.tiers.map(tierText).join('; ')}` : 'Advance-payment discount switched off');
   if (feeChanged) said.push(fee.amount ? `Usual admission fee set to ${inr(fee.amount)}` : 'Usual admission fee removed');
-  saveSettings({ advanceDiscounts: r.tiers, admissionFee: fee.amount }, said.join('; '));
-  toast(`Saved. ${r.tiers.length ? 'The Collect screen now offers the discount. ' : 'No discount is offered. '}${fee.amount ? `The usual admission fee is ${inr(fee.amount)}.` : 'No usual admission fee.'}`.trim(), { type: 'ok', ms: 4500 }); actions.sheetBack();
+  if (depChanged) said.push(dep.amount ? `Usual security deposit set to ${inr(dep.amount)}` : 'Usual security deposit removed');
+  saveSettings({ advanceDiscounts: r.tiers, admissionFee: fee.amount, depositAmount: dep.amount }, said.join('; '));
+  toast(`Saved. ${r.tiers.length ? 'The Collect screen now offers the discount. ' : 'No discount is offered. '}${fee.amount ? `The usual admission fee is ${inr(fee.amount)}.` : 'No usual admission fee.'}${dep.amount ? ` The usual security deposit is ${inr(dep.amount)}.` : depChanged ? ' No usual security deposit.' : ''}`.trim(), { type: 'ok', ms: 4500 }); actions.sheetBack();
 };
 
 register({
-  setFeeRules: () => { rows = fromSaved(); admission = S.settings.admissionFee ? String(S.settings.admissionFee) : ''; openSheet(sheet, { push: true, size: 'wide', live: true, onClose: () => { rows = null; } }); },
+  setFeeRules: () => { rows = fromSaved(); admission = S.settings.admissionFee ? String(S.settings.admissionFee) : ''; deposit = S.settings.depositAmount ? String(S.settings.depositAmount) : ''; openSheet(sheet, { push: true, size: 'wide', live: true, onClose: () => { rows = null; } }); },
   frAdd: (d, el) => { sync(el.closest('form')); const last = rows[rows.length - 1], m = last ? Math.min(TIER.monthsMax, (Number(last.months) || 0) + 3) : 3, p = last ? Math.min(TIER.pctMax, (Number(last.pct) || 0) + 2.5) : 5; rows.push({ months: String(m), pct: String(p) }); refreshSheet(); },
   frDel: (d, el) => { sync(el.closest('form')); rows.splice(Number(d.i), 1); refreshSheet(); },
 });
 registry.register('commands', {
   id: 'fees.rules', order: 31,
-  provide: () => [{ label: 'Fee rules: advance-payment discount', icon: 'percent', words: 'fee rules discount advance prepay months together percent offer admission fee registration', run: () => actions.setFeeRules() }],
+  provide: () => [{ label: 'Fee rules: advance-payment discount', icon: 'percent', words: 'fee rules discount advance prepay months together percent offer admission fee registration security deposit refundable', run: () => actions.setFeeRules() }],
 });

@@ -407,6 +407,7 @@
    "defaultMode": "UPI",
    "defaultMonthlyFee": 600,
    "demo": false,
+   "depositAmount": 0,
    "feeDueDay": 10,
    "hallAddress": "",
    "hallLocation": "Kalyan (W)",
@@ -709,10 +710,25 @@
     "cashIn": 400,
     "cashOut": 0,
     "count": 1,
+    "depIn": {
+     "bank": 0,
+     "cash": 0,
+     "other": 0,
+     "total": 0,
+     "upi": 0
+    },
+    "depOut": {
+     "cash": 0,
+     "other": 0,
+     "total": 0
+    },
+    "drawerIn": 400,
+    "drawerOut": 0,
     "expenses": [],
     "otherIn": 0,
     "otherOut": 0,
     "totalIn": 400,
+    "touched": 1,
     "upiIn": 0
    },
    {
@@ -720,6 +736,20 @@
     "cashIn": 0,
     "cashOut": 0,
     "count": 2,
+    "depIn": {
+     "bank": 0,
+     "cash": 0,
+     "other": 0,
+     "total": 0,
+     "upi": 0
+    },
+    "depOut": {
+     "cash": 0,
+     "other": 0,
+     "total": 0
+    },
+    "drawerIn": 0,
+    "drawerOut": 0,
     "expenses": [
      {
       "amount": 2400,
@@ -733,6 +763,7 @@
     "otherIn": 0,
     "otherOut": 2400,
     "totalIn": 2000,
+    "touched": 2,
     "upiIn": 1500
    }
   ],
