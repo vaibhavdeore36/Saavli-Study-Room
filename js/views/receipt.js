@@ -1,6 +1,6 @@
 // receipt.js - the fee receipt, and the QR code for UPI collection.
 // A receipt is one picture, drawn once on a canvas by renderReceipt: the hall's letterhead (name, address, phone, registration, logo),
-// the payment, the amount in figures and in words, the hall's own footer note. It is shared as an image (PNG) or as a PDF; the PDF
+// the payment (or a deposit receipt, or the voucher for a deposit that was settled), the amount in figures and in words, the hall's own footer note. It is shared as an image (PNG) or as a PDF; the PDF
 // (lib/pdf.js) holds that same picture, twice as sharp, with the receipt's words laid over it invisibly so they can be searched and copied.
 import { inr, fmtDate, ymRunsLabel, rangeLabel, shareOrDownload, isUtr, curYm, todayStr } from '../util.js';
 import { S, ledger } from '../store.js';
@@ -9,7 +9,7 @@ import { studentById, feeSummary } from '../engine.js';
 import { register, toast } from '../ui.js';
 import { rupeesInWords } from '../lib/words.js';
 import { buildPdf, pngRows, placeOnPage, PAGES } from '../lib/pdf.js';
-import { kindInfo } from '../lib/charges.js';
+import { kindInfo, refundRows, asReceipt } from '../lib/charges.js';
 
 export function qrSvg(text, { size = 220, fg = '#111', bg = '#fff' } = {}) {
   if (typeof qrcode !== 'function') return '';
@@ -46,7 +46,7 @@ export function sampleReceipt() {
 export async function renderReceipt(s, p, { scale = 1, over = null, record = null, sample = false } = {}) {
   try { await Promise.all([document.fonts.load('800 38px "Inter Variable"', '₹Aa'), document.fonts.load('700 24px "Inter Variable"', '₹Aa'), document.fonts.load('500 22px "Inter Variable"', '₹Aa')]); } catch { /* fall back to the system font */ }
   const W = RECEIPT_W, hall = { ...S.settings, ...(over || {}) }, logo = hall.hallLogo ? await loadImage(hall.hallLogo) : null;
-  const kind = kindInfo(p), f = sample ? null : feeSummary(s), pending = !!f && !kind && f.arrearsAmt > 0 && !p.voided, words = p.voided ? '' : rupeesInWords(p.amount); // a one-time charge pays no month: no "still pending" line
+  const kind = kindInfo(p), f = sample ? null : feeSummary(s), pending = !!f && !kind && f.arrearsAmt > 0 && !p.voided, words = p.voided ? '' : rupeesInWords(p.amount); // a one-time charge pays no month: no "still pending" line; a deposit settled with nothing handed back has no words
 
   /** Everything is drawn by this one function. With H = 0 it only measures (on a scratch canvas) and returns the height the receipt needs. */
   const draw = (c, H, rec) => {
@@ -85,7 +85,9 @@ export async function renderReceipt(s, p, { scale = 1, over = null, record = nul
     c.strokeStyle = '#e8e3da'; c.lineWidth = 2; c.beginPath(); c.moveTo(P, band + 78); c.lineTo(W - P, band + 78); c.stroke();
 
     // what was paid, by whom, for what
-    const rows = [['Student', s.name], ['Seat and time', s.slots.map((x) => `#${x.seat}  ${rangeLabel(x.start, x.end)}`).join('   ')], [kind ? 'Paid for' : 'Fee for', kind ? kind.forText : ymRunsLabel(p.months)], ['Paid on', `${fmtDate(p.date)}  ·  ${p.mode}`]];
+    const rows = [['Student', s.name], ['Seat and time', s.slots.map((x) => `#${x.seat}  ${rangeLabel(x.start, x.end)}`).join('   ')]];
+    if (kind && kind.refund) rows.push(...refundRows(p)); else rows.push([kind ? 'Paid for' : 'Fee for', kind ? kind.forText : ymRunsLabel(p.months)]); // a settled deposit says what happened to the money
+    rows.push([(kind && kind.dateLabel) || 'Paid on', kind && kind.noMode ? fmtDate(p.date) : `${fmtDate(p.date)}  ·  ${p.fromDeposit ? 'From security deposit' : p.mode}`]);
     if (p.discount > 0) rows.push(['Full fee', inr(p.amount + p.discount)], ['Discount', `${inr(p.discount)} off  ·  ${p.discNote || 'Advance payment'}`]); // the months were settled at the full fee for less cash
     if (p.ref) rows.push([isUtr(p.ref) ? 'UTR' : 'Reference', p.ref]);
     if (p.payer && !same(p.payer, s.name)) rows.push(['Paid by', p.payer]);
@@ -99,12 +101,12 @@ export async function renderReceipt(s, p, { scale = 1, over = null, record = nul
     // the amount, in figures and in words
     y += 10; const wl = words ? wrap(`600 20px ${F}`, words, W - 2 * P - 56) : [], boxH = 150 + (wl.length ? 12 + wl.length * 28 : 0);
     c.fillStyle = '#ecfdf5'; c.strokeStyle = '#a7f3d0'; c.lineWidth = 2; c.beginPath(); roundBox(c, P, y, W - 2 * P, boxH, 22); c.fill(); c.stroke();
-    c.fillStyle = '#065f46'; c.font = `600 22px ${F}`; text(p.voided ? 'Amount (cancelled)' : 'Amount received', P + 28, y + 46); c.font = `800 68px ${F}`; text(inr(p.amount), P + 28, y + 118);
+    c.fillStyle = '#065f46'; c.font = `600 22px ${F}`; text(p.voided ? 'Amount (cancelled)' : (kind && kind.amountLabel) || 'Amount received', P + 28, y + 46); c.font = `800 68px ${F}`; text(inr(p.amount), P + 28, y + 118);
     c.font = `600 20px ${F}`; wl.forEach((l, i) => text(l, P + 28, y + 118 + 36 + i * 28));
     y += boxH + 44;
 
     if (pending) { c.fillStyle = '#9f1239'; c.font = `700 22px ${F}`; text(`Still pending: ${inr(f.arrearsAmt)} (${ymRunsLabel(f.arrearMonths)})`, P, y); y += 60; }
-    c.fillStyle = '#44403c'; c.font = `600 22px ${F}`; text(`Received by ${p.by || S.settings.actingAs}.  Thank you!`, P, y + 10); y += 10;
+    c.fillStyle = '#44403c'; c.font = `600 22px ${F}`; text(kind && kind.byLabel ? `${kind.byLabel} ${p.by || S.settings.actingAs}.  Please keep this voucher.` : `Received by ${p.by || S.settings.actingAs}.  Thank you!`, P, y + 10); y += 10;
     const note = hall.receiptNote ? wrap(`600 19px ${F}`, hall.receiptNote, W - 2 * P).slice(0, 4) : [];
     if (note.length) { c.fillStyle = '#57534e'; c.font = `600 19px ${F}`; y += 12; for (const l of note) { y += 28; text(l, P, y); } }
     y += 42; c.fillStyle = '#a8a29e'; c.font = `500 17px ${F}`; text('Computer-generated receipt from Saavli. No signature needed.', P, y);
@@ -121,9 +123,11 @@ export async function renderReceipt(s, p, { scale = 1, over = null, record = nul
 
 /* ---------------------------------------------------------------- sharing */
 
-/** What the receipt is called in a title or a share text: 'Fee receipt', or 'Admission fee receipt'. */
-const receiptName = (p) => (kindInfo(p) ? `${kindInfo(p).label} receipt` : 'Fee receipt');
-const find = (sid, pid) => { const s = studentById(sid) || S.students.find((x) => x.id === sid), p = s && s.payments.find((x) => x.id === pid); return p ? [s, p] : null; };
+/** What the receipt is called in a title or a share text: 'Fee receipt', 'Admission fee receipt', 'Security deposit receipt', 'Deposit refund voucher'. */
+const receiptName = (p) => (kindInfo(p) ? kindInfo(p).doc : 'Fee receipt');
+/** A student's payment, or one of their deposit records drawn in the same shape (a deposit receipt, a refund voucher). */
+const recordOf = (s, id) => s.payments.find((x) => x.id === id) || asReceipt((Array.isArray(s.deposits) ? s.deposits : []).find((x) => x && x.id === id));
+const find = (sid, pid) => { const s = studentById(sid) || S.students.find((x) => x.id === sid), p = s && recordOf(s, pid); return p ? [s, p] : null; };
 
 export async function shareReceipt(sid, pid) {
   const hit = find(sid, pid); if (!hit) return; const [s, p] = hit; let file;
@@ -154,7 +158,7 @@ export async function receiptPdf(s, p, { over = null, sample = false } = {}) {
   const record = [], cv = await renderReceipt(s, p, { scale: 2, record, over, sample }), space = { w: RECEIPT_W, h: cv.height / 2 }, page = PAGES.A5;
   const data = buildPdf({
     page, space, box: placeOnPage(page, space), image: await pdfImage(cv), text: record,
-    info: { title: `${receiptName(p)} ${p.receiptNo} - ${s.name}`, author: (over && over.hallName) || S.settings.hallName, subject: kindInfo(p) ? `${kindInfo(p).label} receipt` : `Fee receipt for ${ymRunsLabel(p.months)}`, keywords: `receipt, ${kindInfo(p) ? kindInfo(p).label.toLowerCase() : 'fee'}, ${p.receiptNo}`, created: p.date },
+    info: { title: `${receiptName(p)} ${p.receiptNo} - ${s.name}`, author: (over && over.hallName) || S.settings.hallName, subject: kindInfo(p) ? kindInfo(p).doc : `Fee receipt for ${ymRunsLabel(p.months)}`, keywords: `receipt, ${kindInfo(p) ? kindInfo(p).label.toLowerCase() : 'fee'}, ${p.receiptNo}`, created: p.date },
   });
   return { data, name: `Receipt-${p.receiptNo}.pdf` };
 }

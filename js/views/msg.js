@@ -5,7 +5,7 @@ import { S, LANGS } from '../store.js';
 import { activeStudents, studentById, feeSummary, feeFor, churnList } from '../engine.js';
 import { mutate } from '../store.js';
 import { ic, register, inputs, openSheet, sheetHead, copyText, avatar, empty } from '../ui.js';
-import { kindInfo, isCharge } from '../lib/charges.js';
+import { kindInfo, asReceipt } from '../lib/charges.js';
 
 const SAL = { en: (v) => `Namaste ${v.first},`, mr: (v) => `नमस्कार ${v.first},`, hi: (v) => `नमस्ते ${v.first},` };
 const SAL_PARENT = { en: (v) => `Namaste ${v.parent}, this is ${v.hall} regarding ${v.name}.`, mr: (v) => `नमस्कार ${v.parent}, ${v.hall} कडून ${v.name} बद्दल.`, hi: (v) => `नमस्ते ${v.parent}, ${v.hall} की ओर से ${v.name} के बारे में।` };
@@ -22,7 +22,30 @@ export const TPL = {
 /** A receipt that came with an advance discount says so next to the amount, in the student's language. */
 const DISC = { en: (d) => ` (after a ${d} advance discount)`, mr: (d) => ` (${d} आगाऊ सवलतीनंतर)`, hi: (d) => ` (${d} अग्रिम भुगतान छूट के बाद)` };
 /** A receipt for a one-time charge (not a month's fee) has its own words: what it was for, and no months. */
-const WHAT = { admission: { en: 'the admission fee', mr: 'प्रवेश शुल्क', hi: 'प्रवेश शुल्क' } };
+const WHAT = {
+  admission: { en: 'the admission fee', mr: 'प्रवेश शुल्क', hi: 'प्रवेश शुल्क' },
+  deposit: { en: 'a refundable security deposit', mr: 'परत मिळणारी सुरक्षा ठेव', hi: 'वापस मिलने वाली सुरक्षा जमा राशि' },
+  kept: { en: 'a deduction from the security deposit', mr: 'सुरक्षा ठेवीतून कपात', hi: 'सुरक्षा जमा राशि से कटौती' },
+};
+/** A deposit that was settled: what went back, or (when nothing did) what became of it. {detail} says what was used for fees and what was kept. */
+const VOUCHER = {
+  refund: {
+    en: 'Deposit refund {no}: {amount} handed back on {date} ({mode}). {detail} Thank you! - {hall}',
+    mr: 'ठेव परतावा {no}: {amount} परत दिले ({date}, {mode}). {detail} धन्यवाद! - {hall}',
+    hi: 'जमा राशि वापसी {no}: {amount} लौटाए गए ({date}, {mode}). {detail} धन्यवाद! - {hall}',
+  },
+  settled: {
+    en: 'Deposit settlement {no}: your deposit of {held} was settled on {date}. {detail} Thank you! - {hall}',
+    mr: 'ठेव समायोजन {no}: तुमची {held} ची ठेव {date} रोजी समायोजित केली. {detail} धन्यवाद! - {hall}',
+    hi: 'जमा राशि समायोजन {no}: आपकी {held} की जमा राशि {date} को समायोजित की गई। {detail} धन्यवाद! - {hall}',
+  },
+};
+const DETAIL = {
+  en: { held: (h) => `Deposit held: ${h}.`, applied: (a) => `${a} used for unpaid fees.`, kept: (k, w) => `${k} kept${w ? ` (${w})` : ''}.` },
+  mr: { held: (h) => `ठेव: ${h}.`, applied: (a) => `${a} थकीत फीसाठी वापरले.`, kept: (k, w) => `${k} ठेवून घेतले${w ? ` (${w})` : ''}.` },
+  hi: { held: (h) => `जमा राशि: ${h}।`, applied: (a) => `${a} बकाया फीस के लिए उपयोग किए।`, kept: (k, w) => `${k} रखे गए${w ? ` (${w})` : ''}।` },
+};
+const refundDetail = (p, lang) => { const D = DETAIL[lang], c = p.calc || {}; return [D.held(inr(p.held)), c.applied > 0 ? D.applied(inr(c.applied)) : '', c.kept > 0 ? D.kept(inr(c.kept), c.why) : ''].filter(Boolean).join(' '); };
 const KIND_RECEIPT = {
   en: 'Receipt {no}: {amount} received as {what} on {date} ({mode}). Thank you! - {hall}',
   mr: 'पावती {no}: {what} म्हणून {amount} मिळाले ({date}, {mode}). धन्यवाद! - {hall}',
@@ -31,18 +54,18 @@ const KIND_RECEIPT = {
 const PAY = { en: ['by UPI ({upi}) or cash at the desk', 'at the desk'], mr: ['UPI ({upi}) किंवा रोख रक्कम काउंटरवर', 'काउंटरवर'], hi: ['UPI ({upi}) या नकद काउंटर पर', 'काउंटर पर'] };
 
 /** The payment a receipt message is about: the one named, or the newest that is not void. */
-const payOf = (s, pid) => (pid ? s.payments.find((x) => x.id === pid) : s.payments.find((x) => !x.voided));
-/** The wording of a template for this student: a receipt for an admission fee reads differently from a receipt for a month's fee. */
+const payOf = (s, pid) => (pid ? s.payments.find((x) => x.id === pid) || asReceipt((Array.isArray(s.deposits) ? s.deposits : []).find((x) => x && x.id === pid)) || undefined : s.payments.find((x) => !x.voided));
+/** The wording of a template for this student: a receipt for the admission fee or a deposit reads differently from a receipt for a month's fee, and a refund has its own. */
 export function templateFor(tpl, s, lang, pid = null) {
-  const p = tpl === 'receipt' ? payOf(s, pid) : null;
-  return isCharge(p) ? KIND_RECEIPT[lang] : TPL[tpl][lang];
+  const p = tpl === 'receipt' ? payOf(s, pid) : null, info = p ? kindInfo(p) : null;
+  return info && info.refund ? VOUCHER[p.kind][lang] : info ? KIND_RECEIPT[lang] : TPL[tpl][lang];
 }
 export function vars(s, tpl, lang, ctx = {}) {
   const f = feeSummary(s), sl = s.slots, pay = (S.settings.upiId ? PAY[lang][0] : PAY[lang][1]).replace('{upi}', S.settings.upiId);
-  const p = payOf(s, ctx.pid), kind = tpl === 'receipt' && isCharge(p) ? p.kind : '';
+  const p = payOf(s, ctx.pid), kind = tpl === 'receipt' && p && kindInfo(p) ? p.kind : '';
   const up = (s.feePlan || []).filter((x) => x.from >= curYm()).slice(-1)[0]; // the latest fee change from this month on, for the fee-change notice
   return { newFee: inr(up ? up.fee : f.fee), oldFee: inr(up ? feeFor(s, ymAdd(up.from, -1)) : f.fee), fromMonth: ymLabel(up ? up.from : curYm()), first: s.name.split(' ')[0], name: s.name, parent: (s.parentName || '').split(' ')[0] || { en: 'Sir/Madam', mr: 'सर/मॅडम', hi: 'महोदय/महोदया' }[lang], hall: S.settings.hallName, seat: sl.map((x) => x.seat).join(', '), time: sl.map((x) => rangeLabel(x.start, x.end)).join(', '),
-    fee: inr(f.fee), amount: tpl === 'receipt' && p ? inr(p.amount) + (p.discount > 0 ? DISC[lang](inr(p.discount)) : '') : tpl === 'due' ? inr(f.dueAmt || f.arrearsAmt || f.fee) : inr(f.arrearsAmt || f.fee), months: kind ? kindInfo(p).label : tpl === 'receipt' && p ? ymRunsLabel(p.months) : ymRunsLabel(f.arrearMonths), what: kind ? WHAT[kind][lang] : '', month: f.dueSoon[0] ? ymLabel(f.dueSoon[0].ym) : ymLabel(f.curMonth ? f.curMonth.ym : todayStr().slice(0, 7)),
+    fee: inr(f.fee), amount: tpl === 'receipt' && p ? inr(p.amount) + (p.discount > 0 ? DISC[lang](inr(p.discount)) : '') : tpl === 'due' ? inr(f.dueAmt || f.arrearsAmt || f.fee) : inr(f.arrearsAmt || f.fee), months: kind ? kindInfo(p).label : tpl === 'receipt' && p ? ymRunsLabel(p.months) : ymRunsLabel(f.arrearMonths), what: kind && WHAT[kind] ? WHAT[kind][lang] : '', held: p && p.held ? inr(p.held) : '', detail: kind && kindInfo(p).refund ? refundDetail(p, lang) : '', month: f.dueSoon[0] ? ymLabel(f.dueSoon[0].ym) : ymLabel(f.curMonth ? f.curMonth.ym : todayStr().slice(0, 7)),
     day: S.settings.feeDueDay, payHow: pay, upi: S.settings.upiId, no: p ? p.receiptNo : '', date: p ? fmtDate(p.date) : '', mode: p ? p.mode : '' };
 }
 const fill = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));

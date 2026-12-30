@@ -5,15 +5,16 @@
 // them) and then from the current data, passed as S. Internal bookkeeping (the seat log, the receipt counter) is counted
 // as "hidden" instead of listed; the History screen can still show the raw patch for anyone who wants it.
 import { inr, fmtDate, ymLabel, ymRunsLabel, hourLabel, rangeLabel, plural, dstr, isUtr } from '../util.js';
-import { kindLabel } from '../lib/charges.js';
+import { kindLabel, heldOf } from '../lib/charges.js';
 
-const MONEY = new Set(['amount', 'fee', 'monthlyFee', 'defaultMonthlyFee', 'admissionFee', 'monthlyCost', 'float', 'cashIn', 'cashOut', 'expected', 'counted', 'diff', 'priorExtra']);
+const MONEY = new Set(['amount', 'fee', 'monthlyFee', 'defaultMonthlyFee', 'admissionFee', 'depositAmount', 'monthlyCost', 'float', 'cashIn', 'cashOut', 'expected', 'counted', 'diff', 'priorExtra']);
 const HOUR = new Set(['start', 'end', 'openHour', 'closeHour']);
 const SWITCH = { enabled: ['off', 'on'], privacy: ['off', 'on'], demo: ['no', 'yes'], pinned: ['no', 'yes'], done: ['not done', 'done'], cleanerPresent: ['absent', 'present'], voided: ['no', 'yes'] };
 const STUDENT = { name: 'Name', phone: 'Phone', parentName: 'Parent name', parentPhone: 'Parent phone', address: 'Area', exam: 'Exam', lang: 'Message language', notes: 'Notes', pinned: 'Pinned to seat', status: 'Status', slots: 'Seats and timings', monthlyFee: 'Monthly fee', feePlan: 'Fee schedule', leftDate: 'Left on', leftReason: 'Reason for leaving', priorExtra: 'Earlier balance', createdAt: 'Admitted on', legacy: 'Earlier payments' };
-const PAYMENT = { amount: 'Amount', date: 'Date', mode: 'Payment mode', months: 'Months covered', note: 'Note', by: 'Received by', receiptNo: 'Receipt number', ref: 'Bank reference', payer: 'Payer in the statement', src: 'Recorded from', discount: 'Advance discount', discBy: 'Discount by month', discNote: 'Discount reason', kind: 'Kind of payment' };
+const PAYMENT = { amount: 'Amount', date: 'Date', mode: 'Payment mode', months: 'Months covered', note: 'Note', by: 'Received by', receiptNo: 'Receipt number', ref: 'Bank reference', payer: 'Payer in the statement', src: 'Recorded from', discount: 'Advance discount', discBy: 'Discount by month', discNote: 'Discount reason', kind: 'Kind of payment', fromDeposit: 'Made by a deposit settlement' };
+const DEPOSIT = { amount: 'Amount held', date: 'Date', mode: 'Mode', note: 'Note', by: 'Recorded by', receiptNo: 'Receipt number', ref: 'Bank reference', kind: 'Kind', calc: 'Settlement figures', pids: 'Payments made' };
 const WAIT = { name: 'Name', phone: 'Phone', exam: 'Exam', start: 'From', end: 'To', note: 'Note', status: 'Status', followUp: 'Follow up on', lang: 'Message language' };
-const SETTING = { hallName: 'Hall name', hallLocation: 'Location', regNo: 'Registration no.', totalSeats: 'Seats', openHour: 'Opens', closeHour: 'Closes', feeDueDay: 'Fee due day', defaultMonthlyFee: 'Default fee', defaultMode: 'Usual payment mode', upiId: 'UPI ID', upiName: 'Name on the QR', waSignature: 'Message signature', defaultLang: 'Message language', actingAs: 'Acting as', theme: 'Theme', privacy: 'Privacy mode', lock: 'PIN lock', backupFreqDays: 'Backup reminder (days)', lastBackupDate: 'Last backup', churnDays: 'Ghost alert (days)', templates: 'Message templates', demo: 'Demo data', monthlyCost: 'Monthly costs (for planning)', hallPhone: 'Phone on receipts', hallAddress: 'Address on receipts', receiptNote: 'Receipt footer note', hallLogo: 'Logo on receipts', advanceDiscounts: 'Advance-payment discount', admissionFee: 'Default admission fee' };
+const SETTING = { hallName: 'Hall name', hallLocation: 'Location', regNo: 'Registration no.', totalSeats: 'Seats', openHour: 'Opens', closeHour: 'Closes', feeDueDay: 'Fee due day', defaultMonthlyFee: 'Default fee', defaultMode: 'Usual payment mode', upiId: 'UPI ID', upiName: 'Name on the QR', waSignature: 'Message signature', defaultLang: 'Message language', actingAs: 'Acting as', theme: 'Theme', privacy: 'Privacy mode', lock: 'PIN lock', backupFreqDays: 'Backup reminder (days)', lastBackupDate: 'Last backup', churnDays: 'Ghost alert (days)', templates: 'Message templates', demo: 'Demo data', monthlyCost: 'Monthly costs (for planning)', hallPhone: 'Phone on receipts', hallAddress: 'Address on receipts', receiptNote: 'Receipt footer note', hallLogo: 'Logo on receipts', advanceDiscounts: 'Advance-payment discount', admissionFee: 'Default admission fee', depositAmount: 'Default security deposit' };
 
 const idOf = (seg) => (typeof seg === 'string' && seg[0] === '#' ? seg.slice(1) : null);
 const words = (k) => String(k).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').toLowerCase();
@@ -56,7 +57,15 @@ function listText(key, v) {
 const brief = (st) => [
   (st.slots || []).map((x) => `#${x.seat} ${rangeLabel(x.start, x.end)}`).join(' & '), st.monthlyFee ? `${inr(st.monthlyFee)} a month` : '', st.exam,
   (st.payments || []).length ? `paid ${inr(sumPaid(st.payments))} (${st.payments.map((p) => p.receiptNo).join(', ')})` : '',
+  heldOf(st) > 0 ? `${inr(heldOf(st))} security deposit held` : '',
 ].filter(Boolean).join(' · ');
+/** A deposit record in words: a deposit taken, or a settlement (what was held, what paid fees, what was kept, what was handed back). */
+const depText = (d) => {
+  if (!d) return '';
+  if (d.kind === 'out') { const c = d.calc || {}; return [`${inr(d.amount)} held`, c.applied > 0 ? `${inr(c.applied)} paid fees` : '', c.kept > 0 ? `${inr(c.kept)} kept${c.why ? ` (${clip(c.why, 40)})` : ''}` : '', c.refund > 0 ? `${inr(c.refund)} handed back${d.mode ? ` (${d.mode})` : ''}` : 'nothing handed back', fmtDate(d.date), isUtr(d.ref) ? `UTR ${d.ref}` : ''].filter(Boolean).join(' · '); }
+  return [inr(d.amount), d.mode, fmtDate(d.date), isUtr(d.ref) ? `UTR ${d.ref}` : '', d.note ? `“${clip(d.note, 60)}”` : ''].filter(Boolean).join(' · ');
+};
+const depLabel = (d) => `${d && d.kind === 'out' ? 'Deposit settled' : 'Security deposit'} ${(d && d.receiptNo) || ''}`.trim();
 const payText = (p) => [inr(p.amount), p.mode, fmtDate(p.date), kindLabel(p), (p.months || []).length ? ymRunsLabel(p.months) : '', isUtr(p.ref) ? `UTR ${p.ref}` : '', p.discount ? `after ${inr(p.discount)} advance discount` : '', p.note ? `“${clip(p.note, 60)}”` : ''].filter(Boolean).join(' · ');
 const expenseText = (x) => [inr(x.amount), x.service, x.mode, x.note ? `“${clip(x.note, 60)}”` : ''].filter(Boolean).join(' · ');
 const shiftText = (x) => `${x.name} · ${x.inTime} – ${x.outTime}${x.hours ? ` (${x.hours} h)` : ''}`;
@@ -85,6 +94,25 @@ function student(o, k) {
     return k.set('Student record', { who: s.name, pii, text: 'replaced as a whole' });
   }
   if (f === 'seatHistory' || f === 'spells') return k.hide();
+  if (f === 'deposits') {
+    if (o.p.length === 3) { // the first deposit makes the list itself appear
+      const list = Array.isArray(o.a) ? o.a : Array.isArray(o.b) ? o.b : null;
+      if (!list) return k.set('Security deposits', { who, pii, text: 'replaced as a whole' });
+      if (!list.length) return k.hide();
+      return list.forEach((d) => (o.o === 'del' ? k.del(`${depLabel(d)} removed`, { who, pii, text: depText(d) }) : k.add(depLabel(d), { who, pii, text: depText(d) })));
+    }
+    const did = idOf(g), d = k.deposit(id, did);
+    if (o.p.length === 4) return o.o === 'add' ? k.add(depLabel(d), { who, pii, text: depText(o.a) }) : o.o === 'del' ? k.del(`${depLabel(d)} removed`, { who, pii, text: depText(o.b) }) : k.set(depLabel(d), { who, pii, text: 'replaced as a whole' });
+    if (h === 'calc' || h === 'pids') return k.hide();
+    if (/^void/.test(h)) { // voided, voidReason, voidedAt, voidedBy are one event
+      const ops = [o, ...k.take((x) => x.p[0] === 'students' && x.p[1] === a && x.p[2] === 'deposits' && x.p[3] === g && /^void/.test(x.p[4]))], get = (n) => ops.find((x) => x.p[4] === n);
+      const v = get('voided'), what = d && d.kind === 'out' ? 'Settlement' : 'Deposit', no = d?.receiptNo || 'record';
+      if (v && (v.o === 'del' || v.a === false)) return k.add(`${what} ${no} valid again`, { who, pii, text: 'the cancellation was reversed' });
+      if (v) return k.del(`${what} ${no} cancelled`, { who, pii, text: [get('voidReason')?.a ? `reason: ${get('voidReason').a}` : '', get('voidedBy')?.a ? `by ${get('voidedBy').a}` : '', get('voidedAt')?.a ? fmtDate(get('voidedAt').a) : ''].filter(Boolean).join(' · ') || 'cancelled' });
+      return ops.forEach((x) => put(k, x, `${depLabel(d)} · ${words(x.p[4])}`, x.p[4], { who, pii }));
+    }
+    return put(k, o, `${depLabel(d)} · ${DEPOSIT[h] || words(h)}`, h, { who, pii });
+  }
   if (f === 'payments' && o.p.length >= 4) {
     const pid = idOf(g), p = k.payment(id, pid), no = p?.receiptNo || 'receipt';
     if (o.p.length === 4) return o.o === 'add' ? k.add(`Receipt ${no}`, { who, pii, text: payText(o.a) }) : o.o === 'del' ? k.del(`Receipt ${no} removed`, { who, pii, text: payText(o.b) }) : k.set(`Receipt ${no}`, { who, pii, text: 'replaced as a whole' });
@@ -211,6 +239,15 @@ export function explain(e, { S = {}, strict = false } = {}) {
       for (const o of e.ch) if (o.p[0] === 'students' && idOf(o.p[1]) === sid) { if (o.p.length === 4 && idOf(o.p[3]) === pid) return o.a || o.b; if (o.p.length === 2) { const p = find((o.a || o.b)?.payments, pid); if (p) return p; } }
       return find(find(S.students, sid)?.payments, pid) || null;
     },
+    deposit(sid, did) { // a deposit record by id: from this entry's own changes, else from the current data
+      const arr = (v) => (Array.isArray(v) ? v : []);
+      for (const o of e.ch) if (o.p[0] === 'students' && idOf(o.p[1]) === sid) {
+        if (o.p.length === 4 && o.p[2] === 'deposits' && idOf(o.p[3]) === did) return o.a || o.b;
+        if (o.p.length === 3 && o.p[2] === 'deposits') { const d = find(arr(o.a).length ? arr(o.a) : arr(o.b), did); if (d) return d; }
+        if (o.p.length === 2) { const d = find(arr((o.a || o.b)?.deposits), did); if (d) return d; }
+      }
+      return find(arr(find(S.students, sid)?.deposits), did) || null;
+    },
     waiting: (id) => find(S.waitlist, id) || null,
     item: (date, sec, id) => find(S.calendarLogs?.[date]?.[sec], id) || null,
   };
@@ -232,7 +269,7 @@ const OPS = {
 const moneyOp = (o) => {
   const [top, a, f] = o.p;
   if (top === 'dayClose' || top === 'recon') return true;
-  if (top === 'students') return (o.p.length === 2 && !!(o.a || o.b)?.payments?.length) || f === 'payments' || f === 'monthlyFee' || f === 'feePlan';
+  if (top === 'students') return (o.p.length === 2 && !!((o.a || o.b)?.payments?.length || (o.a || o.b)?.deposits?.length)) || f === 'payments' || f === 'deposits' || f === 'monthlyFee' || f === 'feePlan';
   if (top === 'calendarLogs') return a !== undefined && (f === 'expenses' || (o.p.length === 2 && !!(o.a || o.b)?.expenses?.length));
   return top === 'settings' && (f === 'defaultMonthlyFee' || f === 'rateCard');
 };

@@ -82,6 +82,38 @@ for (const dark of [false, true]) {
   }
   await pg.evaluate(async () => { const { saveSettings } = await import('./js/ops.js'); saveSettings({ admissionFee: 0 }, 'usual admission fee removed after the accessibility check'); });
   await pg.evaluate(async () => { const { saveSettings } = await import('./js/ops.js'); saveSettings({ advanceDiscounts: [] }, 'rules removed after the accessibility check'); });
+  // "Security deposit": the Fee rules field, the Admit tick box, the deposit form, the profile card (taken and cancelled), the settle sheet (refused and good), the list, the day close, and the tabs that show it
+  await pg.evaluate(async () => { const { saveSettings } = await import('./js/ops.js'); saveSettings({ depositAmount: 2000 }, 'usual security deposit for the accessibility check'); });
+  if (!dark) await pg.evaluate(async () => {
+    const E = await import('./js/engine.js'), ops = await import('./js/ops.js'), { todayStr } = await import('./js/util.js'), d = todayStr();
+    const act = E.activeStudents().filter((x) => x.status === 'ACTIVE'), a = act.find((x) => E.feeSummary(x).arrears.length >= 2), c = act.find((x) => x.id !== a.id && E.feeSummary(x).arrears.length === 0);
+    ops.takeDeposit(a.id, { amount: 3000, mode: 'Cash', date: d });
+    ops.takeDeposit(c.id, { amount: 1500, mode: 'UPI', date: d, ref: '634512340555' });
+    const w = ops.takeDeposit(c.id, { amount: 500, mode: 'Cash', date: d }); ops.voidDeposit(c.id, w.id, 'Entered twice');
+    ops.markLeft(c.id, { date: d, reason: 'Exam over' }); window.__dep = { a: a.id, c: c.id };
+  });
+  for (const name of ['fee rules with a usual security deposit', 'the Admit form with the security deposit ticked', 'the deposit form', 'the deposit form with a UPI reference', 'the profile with the deposit card, one entry cancelled', 'the settle sheet with a refusal', 'the settle sheet with good figures', 'the list of deposits held', 'the day-close sheet with deposit lines']) {
+    await pg.evaluate(async (name) => {
+      const { actions } = await import('./js/ui.js'), { todayStr } = await import('./js/util.js'), { a, c } = window.__dep;
+      if (/fee rules/.test(name)) actions.setFeeRules({});
+      else if (/Admit/.test(name)) { actions.admit({}); document.querySelector('form[data-form=admit] input[name=depTake]').click(); }
+      else if (/deposit form/.test(name)) { actions.charges({ id: a, kind: 'deposit' }); if (/UPI/.test(name)) actions.chargeMode({ mode: 'UPI' }, document.querySelector('form[data-form=chargeSave]')); }
+      else if (/profile/.test(name)) actions.openStudent({ id: c });
+      else if (/settle sheet/.test(name)) {
+        actions.depSettle({ id: a }); const f = document.querySelector('form[data-form=depSettleSave]'), set = (n, v) => { const i = f.querySelector(`[name=${n}]`); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); };
+        if (/refusal/.test(name)) set('apply', '99999'); else { set('apply', '2400'); set('keep', '200'); set('why', 'Broken key'); }
+      } else if (/list/.test(name)) actions.depList({});
+      else if (/day-close/.test(name)) actions.openDayClose({ date: todayStr() });
+    }, name);
+    await pg.waitForTimeout(450);
+    const v = await scan(); check(`${name} (${theme}) has no accessibility violations`, v.length === 0, v.join(' | '));
+    await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); closeSheet(); closeSheet(); }); await pg.waitForTimeout(200);
+  }
+  for (const tab of ['today', 'revenue']) {
+    await pg.evaluate((t) => window.saavli.go(t), tab); await pg.waitForTimeout(500);
+    const v = await scan(); check(`${tab} with deposits held, one student left (${theme}) has no accessibility violations`, v.length === 0, v.join(' | '));
+  }
+  await pg.evaluate(async () => { const { saveSettings } = await import('./js/ops.js'); saveSettings({ depositAmount: 0 }, 'usual security deposit removed after the accessibility check'); });
   // "Receipts and letterhead": as it first opens, and filled in (a logo, a phone number, an address and a footer note typed)
   for (const [name, filled] of [['first opened', false], ['with a logo and text typed', true]]) {
     await pg.evaluate(async () => { const { actions } = await import('./js/ui.js'); actions.setReceipt({}); });

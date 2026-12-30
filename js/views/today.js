@@ -22,9 +22,9 @@ export function attention() {
     const m = findSeats(w.start, w.end)[0];
     if (m) items.push({ tone: 'ok', icon: 'sparkles', title: `Seat #${m.seat} fits ${w.name}`, text: `${rangeLabel(w.start, w.end)} · ${m.badge}. Offer it before someone else does.`, act: 'admitFromWait', id: w.id, btn: 'Admit' });
   }
-  if (h >= 19 && !S.dayClose[today] && cashFlow(today).count) items.push({ tone: 'info', icon: 'banknote', title: 'Close today\'s cash', text: 'Count the drawer and reconcile it with today\'s receipts.', act: 'openDayClose', date: today, btn: 'Close day' });
+  if (h >= 19 && !S.dayClose[today] && cashFlow(today).touched) items.push({ tone: 'info', icon: 'banknote', title: 'Close today\'s cash', text: 'Count the drawer and reconcile it with today\'s receipts.', act: 'openDayClose', date: today, btn: 'Close day' });
   const yd = addDays(today, -1);
-  if (!S.dayClose[yd] && cashFlow(yd).cashIn > 0) items.push({ tone: 'warn', icon: 'banknote', title: 'Yesterday was not closed', text: `${inr(cashFlow(yd).cashIn)} cash came in. Reconcile it now.`, act: 'openDayClose', date: yd, btn: 'Reconcile' });
+  if (!S.dayClose[yd] && (cashFlow(yd).drawerIn > 0 || cashFlow(yd).depOut.cash > 0)) items.push({ tone: 'warn', icon: 'banknote', title: 'Yesterday was not closed', text: `${inr(cashFlow(yd).drawerIn)} cash came in${cashFlow(yd).depOut.cash > 0 ? ` and ${inr(cashFlow(yd).depOut.cash)} went out as deposit refunds` : ''}. Reconcile it now.`, act: 'openDayClose', date: yd, btn: 'Reconcile' });
   const rem = []; for (let i = -3; i <= 0; i++) { const d = addDays(today, i); ((S.calendarLogs[d] || {}).reminders || []).filter((r) => !r.done).forEach((r) => rem.push({ r, d })); }
   rem.slice(0, 3).forEach(({ r, d }) => items.push({ tone: 'info', icon: 'bell', title: r.text, text: d === today ? 'Reminder for today' : `Reminder from ${fmtDay(d)}`, act: 'openDay', date: d, btn: 'Open' }));
   if (h >= 11 && live.isOpen && !(S.calendarLogs[today] || {}).cleanerPresent) items.push({ tone: 'info', icon: 'brush-cleaning', title: 'Cleaner not marked today', text: 'Mark attendance so the monthly cleaning log stays accurate.', act: 'cleanerToday', btn: 'Mark present' });

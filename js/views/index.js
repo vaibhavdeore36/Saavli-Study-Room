@@ -17,6 +17,7 @@ import './lab.js';
 import './letterhead.js';
 import './feerules.js';
 import './charges.js';
+import './deposits.js';
 import './prefs.js';
 import { openSettings } from './settings.js';
 import { openOnboarding } from './onboard.js';

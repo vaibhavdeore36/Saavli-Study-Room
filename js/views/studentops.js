@@ -5,6 +5,7 @@ import { studentById, feeSummary, conflictFor, validSlot, findSeats, suggestFee,
 import { editProfile, setFee, moveSlot, addSlot, removeSlot, markLeft, rejoin, deleteStudent } from '../ops.js';
 import { ic, register, actions, forms, inputs, openSheet, closeSheet, sheetHead, field, options, hourSelect, seatSelect, toast, toastUndo, confirmBox, readForm, avatar } from '../ui.js';
 import { seatOptions } from './finder.js';
+import { heldOf } from '../lib/charges.js';
 
 const LEAVE_REASONS = ['Exam over', 'Selected / got a job', 'Moved to another city', 'Joined coaching', 'Fee issue', 'Not regular', 'Other'];
 
@@ -81,19 +82,23 @@ forms.slotSave = () => {
 
 /* ---------- mark left ---------- */
 register({
-  stuLeave: (d) => { const s = studentById(d.id);
+  stuLeave: (d) => { const s = studentById(d.id), held = heldOf(s);
     openSheet(() => html`${sheetHead('Mark as left', s.name)}<form data-form="stuLeave" class="space-y-3"><input type="hidden" name="id" value="${s.id}">
       <div class="grid grid-cols-2 gap-3">${field('Last day', html`<input type="date" name="date" class="field" value="${todayStr()}" max="${todayStr()}">`)}${field('Reason', html`<select name="reason" class="field">${options(LEAVE_REASONS, 'Exam over')}</select>`)}</div>
-      <p class="muted">Their seat hours become free immediately. Pending fees stay on record. You can undo this right after.</p><button class="btn btn-warn btn-block">Mark as left</button></form>`, { push: true });
+      <p class="muted">Their seat hours become free immediately. Pending fees stay on record. You can undo this right after.</p>
+      ${held > 0 ? html`<p class="rounded-xl border border-info-bd bg-info-bg p-3 text-xs font-semibold text-info-fg">${ic('piggy-bank', 13, 'inline')} ${s.name.split(' ')[0]} has a security deposit of ${inr(held)}. You will be asked next whether to settle it: some can pay unpaid fees and the rest is handed back.</p>` : ''}<button class="btn btn-warn btn-block">Mark as left</button></form>`, { push: true });
   },
 });
-forms.stuLeave = (f) => {
+forms.stuLeave = async (f) => {
   const d = readForm(f), s = studentById(d.id), freed = markLeft(d.id, { date: d.date || todayStr(), reason: d.reason });
   const hits = S.waitlist.filter((w) => w.status === 'WAITING' && freed.some((sl) => w.start >= sl.start && w.end <= sl.end));
   closeSheet(); toastUndo(`${s.name} marked as left`);
+  const held = heldOf(s); // a deposit left in the till is easy to forget: ask while the student is still in mind (the waitlist offer is also on Today)
+  if (held > 0 && await confirmBox({ title: 'Settle the security deposit now?', text: `${s.name} left with ${inr(held)} held as a deposit. You can use it for unpaid fees and hand back the rest, now or later from their profile.`, ok: 'Settle now', cancel: 'Later' })) return actions.depSettle({ id: s.id });
   if (hits.length) setTimeout(() => openSheet(() => html`${sheetHead('A waitlisted student fits', 'The freed seat matches someone waiting')}<div class="space-y-2">${hits.map((w) => html`<div class="row flex items-center gap-3">${avatar(w.name, 36)}<div class="min-w-0 flex-1"><div class="text-[13px] font-bold">${w.name}</div><div class="muted">${rangeLabel(w.start, w.end)}</div></div><button class="btn btn-p btn-sm" data-act="admitFromWait" data-id="${w.id}">Admit</button></div>`)}</div>`), 450);
 };
 register({
   stuDelete: async (d) => { const s = S.students.find((x) => x.id === d.id); if (!s) return;
+    if (heldOf(s) > 0) return toast(`${s.name} still has a security deposit of ${inr(heldOf(s))} to settle. Settle it (or cancel it) before deleting the record.`, { type: 'warn', ms: 6000 });
     if (await confirmBox({ title: `Delete ${s.name}?`, text: `This removes the record and ${plural(s.payments.length, 'payment')} from your books. If they simply left, use "Mark as left" instead so history is kept.`, ok: 'Delete', danger: true })) { deleteStudent(d.id); closeSheet(); toastUndo(`${s.name} deleted`); } },
 });
