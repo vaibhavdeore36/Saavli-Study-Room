@@ -3,7 +3,7 @@
 import { S, ledger } from '../store.js';
 import { html, raw, esc, hourLabel, rangeLabel, daysBetween, todayStr, inr, ord } from '../util.js';
 import { MODES, LANGS } from '../store.js';
-import { activeStudents } from '../engine.js';
+import { activeStudents, budgetStatus } from '../engine.js';
 import { saveSettings } from '../ops.js';
 import { ic, register, actions, forms, inputs, openSheet, sheetHead, refreshSheet, field, options, toast, readForm } from '../ui.js';
 import { qrSvg } from './receipt.js';
@@ -11,6 +11,8 @@ import { BUILD } from '../version.js';
 
 const row = (icon, title, sub, act) => html`<button class="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-card2" data-act="${act}"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-acc-bg text-acc-fg">${ic(icon, 18)}</span><span class="min-w-0 flex-1"><span class="block text-sm font-bold">${title}</span><span class="block truncate text-[12px] text-mute">${sub}</span></span>${ic('chevron-right', 16, 'text-faint')}</button>`;
 const hoursOpts = (a, b, sel) => options(Array.from({ length: b - a + 1 }, (_, i) => [a + i, hourLabel(a + i)]), sel);
+
+const budgetsRow = () => { const rows = budgetStatus(), over = rows.filter((r) => r.state === 'over').length; return row('target', 'Expense budgets', rows.length ? `${rows.length} set${over ? ` · ${over} over this month` : ''}` : 'A monthly limit for each kind of spending, with a warning when it is close or over', 'budgets'); };
 
 function hub() {
   const s = S.settings, d = s.lastBackupDate ? daysBetween(s.lastBackupDate, todayStr()) : null;
@@ -25,6 +27,7 @@ function hub() {
       ${row('percent', 'Fee rules', [s.advanceDiscounts.length ? `Advance discount: ${s.advanceDiscounts.map((t) => `${t.pct}% for ${t.months}+ months`).join(', ')}` : '', s.admissionFee > 0 ? `Admission fee ${inr(s.admissionFee)}` : '', s.depositAmount > 0 ? `Deposit ${inr(s.depositAmount)}` : ''].filter(Boolean).join(' · ') || 'Discounts and charges you decide by hand, such as paying months in advance', 'setFeeRules')}
       ${row('coins', 'Rate card', s.rateCard.enabled ? 'On: the fee follows the hours per day' : 'Off: every student gets the default fee', 'setRates')}
       ${row('brush-cleaning', 'Cleaning and expense lists', `${S.cleanerServices.length} services · ${S.expenseCategories.length} categories`, 'setLists')}
+      ${budgetsRow()}
       ${row('users', 'Team', `${s.admins.join(', ')}`, 'setTeam')}
       ${row('moon', 'Appearance and privacy', `${s.theme === 'system' ? 'Follows your phone' : s.theme === 'dark' ? 'Dark' : 'Light'} theme · privacy mode ${s.privacy ? 'on' : 'off'}`, 'setLook')}
       ${row('lock', 'Security', s.lock ? `PIN lock on · auto-locks after ${s.lock.auto} min away` : 'PIN lock is off', 'setSecurity')}

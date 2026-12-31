@@ -3,6 +3,7 @@
 import { S, meta } from './store.js';
 import { overlaps, ymAdd, ymIdx, ymFromIdx, curYm, todayStr, nowHour, sum, addDays, ymYear } from './util.js';
 import { isCharge, liveDeposits, heldOf, asReceipt } from './lib/charges.js';
+import { budgetRows } from './lib/budgets.js';
 
 export const cfg = () => ({ seats: S.settings.totalSeats, open: S.settings.openHour, close: S.settings.closeHour, dueDay: S.settings.feeDueDay });
 
@@ -242,6 +243,8 @@ export function allExpenses() {
   for (const [date, l] of Object.entries(S.calendarLogs)) for (const e of l.expenses || []) out.push({ date, ...e });
   return out;
 }
+/** Where each kind of spending stands against its monthly budget in one month (default: this one). Only categories that still exist in the lists count. */
+export const budgetStatus = (ym = curYm()) => budgetRows(allExpenses(), S.settings.budgets, ym, [...S.expenseCategories, ...S.cleanerServices]);
 export function yearOptions() {
   const ys = new Set([Number(curYm().slice(0, 4)), Number(curYm().slice(0, 4)) + 1]);
   for (const s of S.students) { s.spells.forEach((sp) => ys.add(ymYear(sp.from))); s.payments.forEach((p) => ys.add(Number(p.date.slice(0, 4)))); }

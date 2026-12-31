@@ -5,7 +5,7 @@ Nothing under "Backlog" is built unless the Progress table lists it or the item 
 
 ## Progress
 
-Decisions taken: Saavli only; on-device first (no sync yet, see section 3); priorities Money, then Automation and insight, then Student experience; strictly free, no card; **rebuild the core first**, money first. Last updated 2026-12-30.
+Decisions taken: Saavli only; on-device first (no sync yet, see section 3); priorities Money, then Automation and insight, then Student experience; strictly free, no card; **rebuild the core first**, money first. Last updated 2026-12-31.
 
 | Backlog item | What was built | Commit |
 | --- | --- | --- |
@@ -16,9 +16,10 @@ Decisions taken: Saavli only; on-device first (no sync yet, see section 3); prio
 | B1 | Match a bank statement: read it, find who paid, record or link with one Undo (`docs/STATEMENTS.md`) | `53341a2` |
 | B3 | Price lab: a rise or a cut tried first, who can leave, break-even, applied in one step (`docs/PRICE-LAB.md`) | `0e5b71c` |
 | B5 | Receipts on the hall's letterhead (logo, address, phone, footer note), the amount in words, and as a searchable PDF (`docs/RECEIPTS.md`) | `db562a0` |
-| B4 | Fee rules, all applied by hand: the advance-payment discount, the admission fee, and the refundable security deposit with its settlement, refund voucher and cash-drawer lines (`docs/FEE-RULES.md`) | `9b63593`, `c60b4d0`, and the security deposit in the commit after them |
+| B4 | Fee rules, all applied by hand: the advance-payment discount, the admission fee, and the refundable security deposit with its settlement, refund voucher and cash-drawer lines (`docs/FEE-RULES.md`) | `9b63593`, `c60b4d0`, `1f11da1` |
+| B6 | Expense budgets: a monthly limit for each kind of spending, shown on the Calendar, under the expense form, as a heads-up when an expense takes a category close or over, and on Today (`docs/BUDGETS.md`) | the commit that adds `docs/BUDGETS.md` |
 
-The Money step of section 4 (B1, B2, B3, B5) is now complete. Next in that order: Automation and insight (C1 to C3), then Student experience (D1, D2, D4), then Trust (E3, E4, E5). B4 (fee rules) and B6 (budgets) were chosen by the owner as the next money work: the advance-payment discount, the admission fee and the refundable security deposit are built (`docs/FEE-RULES.md`); budgets (B6) follow. The owner decided there are no late fees and no scholarships, waivers or referral credits, and that every rule is applied by hand.
+The Money step of section 4 (B1, B2, B3, B5) is now complete. Next in that order: Automation and insight (C1 to C3), then Student experience (D1, D2, D4), then Trust (E3, E4, E5). B4 (fee rules) and B6 (budgets) were chosen by the owner as the next money work: the advance-payment discount, the admission fee and the refundable security deposit are built (`docs/FEE-RULES.md`); budgets (B6) are built too (`docs/BUDGETS.md`). The owner decided there are no late fees and no scholarships, waivers or referral credits, and that every rule is applied by hand.
 
 ## 1. Review: where the app stands
 

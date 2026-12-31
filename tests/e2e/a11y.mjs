@@ -114,6 +114,32 @@ for (const dark of [false, true]) {
     const v = await scan(); check(`${tab} with deposits held, one student left (${theme}) has no accessibility violations`, v.length === 0, v.join(' | '));
   }
   await pg.evaluate(async () => { const { saveSettings } = await import('./js/ops.js'); saveSettings({ depositAmount: 0 }, 'usual security deposit removed after the accessibility check'); });
+  // "Expense budgets": Today's card, the Calendar's bars (over, close, fine and no limit), the sheet with limits and with a mistake typed, and the hint under the expense form
+  if (!dark) await pg.evaluate(async () => {
+    const O = await import('./js/ops.js'), { todayStr } = await import('./js/util.js'), day = todayStr();
+    for (const c of ['Repairs', 'Tea and Snacks', 'Stationery']) O.addCategory(c);
+    O.addExpense(day, { service: 'Repairs', amount: 1200, mode: 'Cash' }); O.addExpense(day, { service: 'Tea and Snacks', amount: 1700, mode: 'Cash' });
+    O.setBudgets({ Repairs: 800, 'Tea and Snacks': 2000, Stationery: 3000 }, 'budgets for the accessibility check');
+  });
+  for (const tab of ['today', 'calendar']) {
+    await pg.evaluate((t) => window.saavli.go(t), tab); await pg.waitForTimeout(450);
+    const v = await scan(); check(`${tab} with budgets over, close and fine (${theme}) has no accessibility violations`, v.length === 0, v.join(' | '));
+  }
+  for (const [name, mistake] of [['limits set', false], ['a mistake typed', true]]) {
+    await pg.evaluate(async () => { const { actions } = await import('./js/ui.js'); actions.budgets(); });
+    await pg.waitForSelector('form[data-form=setBudgets]');
+    if (mistake) await pg.fill('input[data-name="Other Maintenance"]', 'abc');
+    await pg.waitForTimeout(450);
+    const v = await scan(); check(`expense budgets sheet: ${name} (${theme}) has no accessibility violations`, v.length === 0, v.join(' | '));
+    await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); }); await pg.waitForTimeout(200);
+  }
+  await pg.evaluate(async () => { const { actions } = await import('./js/ui.js'), { todayStr } = await import('./js/util.js'); actions.calDay({ date: todayStr() }); });
+  await pg.waitForSelector('form[data-form=calExpense]');
+  for (const [name, cat, amt] of [['no limit', 'Other Maintenance', ''], ['within the limit', 'Stationery', '100'], ['close to it', 'Stationery', '2500'], ['over it', 'Repairs', '50']]) {
+    await pg.selectOption('form[data-form=calExpense] select[name=service]', cat); await pg.fill('form[data-form=calExpense] input[name=amount]', amt); await pg.waitForTimeout(200);
+    const v = await scan(); check(`the expense form's budget hint, ${name} (${theme}) has no accessibility violations`, v.length === 0, v.join(' | '));
+  }
+  await pg.evaluate(async () => { const { closeSheet } = await import('./js/ui.js'); closeSheet(); }); await pg.waitForTimeout(200);
   // "Receipts and letterhead": as it first opens, and filled in (a logo, a phone number, an address and a footer note typed)
   for (const [name, filled] of [['first opened', false], ['with a logo and text typed', true]]) {
     await pg.evaluate(async () => { const { actions } = await import('./js/ui.js'); actions.setReceipt({}); });

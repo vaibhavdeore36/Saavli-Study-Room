@@ -401,6 +401,7 @@
    "admissionFee": 0,
    "advanceDiscounts": [],
    "backupFreqDays": 7,
+   "budgets": {},
    "churnDays": 5,
    "closeHour": 23,
    "defaultLang": "en",

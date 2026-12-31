@@ -3,6 +3,7 @@ import { S, mutate, dayLog } from './store.js';
 import { allocate, feeFor, paidMap, feeSummary, cashFlow, receiptByRef, usedRefs } from './engine.js';
 import { splitDiscount } from './lib/feerules.js';
 import { isCharge, kindInfo, heldOf, settleCheck, CHARGE_MAX } from './lib/charges.js';
+import { cleanBudgets } from './lib/budgets.js';
 import { uid, todayStr, curYm, rangeLabel, ymRunsLabel, inr, toMin, nowClock, phone10, plural } from './util.js';
 
 const slotText = (sl) => `#${sl.seat} ${rangeLabel(sl.start, sl.end)}`;
@@ -358,4 +359,6 @@ export function closeDay(date, { counted, float, note }) {
 }
 const patchSettings = (patch) => { for (const [k, v] of Object.entries(patch)) { if (k === 'rateCard') S.settings.rateCard = { ...S.settings.rateCard, ...v }; else S.settings[k] = v; } };
 export function saveSettings(patch, text = 'Settings updated') { mutate(() => patchSettings(patch), { log: { type: 'settings', text } }); }
+/** Save the monthly budgets as a whole set: a category that is left out has no limit. `text` is the line History shows. */
+export function setBudgets(budgets, text = 'Monthly budgets changed') { mutate(() => { S.settings.budgets = cleanBudgets(budgets); }, { undo: 'Budgets', log: { type: 'settings', text } }); }
 export function setSeatTags(seat, tags) { mutate(() => { if (tags.length) S.seatTags[seat] = tags; else delete S.seatTags[seat]; }); }

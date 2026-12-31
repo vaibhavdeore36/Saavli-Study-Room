@@ -127,6 +127,22 @@ A deposit cannot live inside a payment: every payment is income, and a deposit i
 
 The shape to copy for money that is **not** income: **give it a list of its own -> let a settlement turn into ordinary records instead of inventing new ones -> keep "what the drawer holds" and "what was earned" as two different numbers.**
 
+## A worked example: a feature that only watches (expense budgets)
+
+A limit on spending changes no record, so it needs no new kind of record: one small setting and one function that every screen asks (`docs/BUDGETS.md` explains it for users).
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| The idea | `settings.budgets` in `js/store.js` | A plain `{ category: whole rupees }` setting with an empty default, merged into older data and cleaned on every load and restore (`cleanBudgets`), so no upgrade step is needed. Expenses stay exactly where they were (`calendarLogs`). |
+| Rules | `js/lib/budgets.js` | Pure: clean saved limits, check typed ones with the mistake in words (`checkBudgets`), where spending stands (`standing`: fine, close from 80%, over), the sentence for it (`standingText`), spending and the usual amount by month, and the ordered rows (`budgetRows`). No screens, no storage, no clock. |
+| The one question | `js/engine.js` (`budgetStatus`) | Every screen asks this one function for a month, so the Calendar, the hint, the toast and Today can never disagree. |
+| The write | `js/ops.js` (`setBudgets`) | One `mutate`: one journal entry, one History entry, one Undo ("Budgets"). Opening the sheet, typing and every hint write nothing. |
+| Words | `js/core/explain.js` | History says each limit added, changed or removed, and "Monthly budgets removed". |
+| Screens | `js/views/budgets.js` | The sheet (a status under each box that follows what is typed without redrawing the boxes), the rows for the Calendar card, the hint and heads-up for the expense form, and two registry entries (an attention card on Today and a search command), so Today and search needed no change of their own. The Calendar and Settings call three small exports. |
+| Tests | `tests/budgets.test.mjs`, `tests/e2e/budgets.mjs`, `tests/e2e/a11y.mjs` | Rules and books in Node; the whole flow in a browser; the screens scanned for accessibility. |
+
+The shape to copy for a feature that only watches: **store one small setting -> compute the status in one pure function that every screen calls -> let the screens read it and add nothing to the books.**
+
 ## Data formats and upgrades
 
 The stored data carries a format number, `schema` (`SCHEMA` in `store.js`, currently 13, the first). `core/migrations.js` holds the steps that turn format N into N + 1:
