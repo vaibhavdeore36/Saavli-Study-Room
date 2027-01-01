@@ -135,7 +135,8 @@ check('the five limits are drawn, the most over first, then close, then fine', b
 check('with bars red, amber, amber, green, green, full only when it is full or over', bars.map((x) => x.cls).join() === 'bad,warn,warn,ok,ok' && bars[0].w === '100%' && bars[1].w === '100%' && bars[2].w === '85%' && bars[4].w === '0%', JSON.stringify(bars));
 for (const [name, rx] of [['Repairs', /Repairs ₹1,200 of ₹800 ₹400 over the budget/], ['Printing', /Printing ₹1,000 of ₹1,000 At the limit/], ['Tea and Snacks', /Tea and Snacks ₹1,700 of ₹2,000 ₹300 left/], ['Stationery', /Stationery ₹0 of ₹3,000 ₹3,000 left/]]) check(`${name} reads "${rx.source.replace(/\\/g, '')}"`, rx.test(cal), cal.slice(cal.indexOf('Expenses by category'), cal.indexOf('Expenses by category') + 700));
 check('a kind of spending with no limit (Water) is listed after them, under "No budget", with a plain bar', /No budget.*Water ₹500/i.test(cal) && !bars.some((x) => x.name === 'Water') && !/Water ₹500 of/.test(cal));
-check('and those bars are grey, not red, so they are not mistaken for "over"', await pg.locator('#main div.bg-faint\\/70').count() >= 3 && await pg.locator('#main .bar-bg > div.bg-bad\\/70').count() === 0);
+const limitsNow = await saved(), unbudgeted = Object.keys(await raw(ym)).filter((n) => !(n in limitsNow));
+check('and those bars are grey, not red, so they are not mistaken for "over"', unbudgeted.includes('Water') && await barCard().locator('.bar-bg > div.bg-faint\\/70').count() === unbudgeted.length && await barCard().locator('.bar-bg > div.bg-bad\\/70').count() === 0, unbudgeted.join());
 await clearToasts(); await shotEl('calendar-card-390', barCard());
 
 part('6 adding an expense: the hint under the form, and the heads-up afterwards');

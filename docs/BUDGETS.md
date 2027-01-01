@@ -56,6 +56,6 @@ Colour is never the only signal: every state is also said in words, and each bar
 
 ## Tests
 
-- `tests/budgets.test.mjs` (15 tests): cleaning saved limits, checking typed ones (every mistake in words), the three states and their boundaries, the sentences, spending by month, the usual amounts, the order of the rows, defaults and damaged or older data, one journal entry with Undo and Redo, History wording, and that budgets never touch students, payments or expenses.
+- `tests/budgets.test.mjs` (16 tests): cleaning saved limits, checking typed ones (every mistake in words), the three states and their boundaries, the sentences, spending by month, the usual amounts (including across a new year), the order of the rows, defaults and damaged or older data, one journal entry with Undo and Redo, History wording, and that budgets never touch students, payments or expenses.
 - `tests/e2e/budgets.mjs` (92 checks): the whole flow in a browser: the Settings row and sheet, the figures to go by, the live status while typing, mistakes and "nothing saved until Save", History and Undo, the Calendar rows and their order and colours, the hint and the heads-up on the expense form, Today's card and its button and badge, the search, taking every limit away, Undo and Redo, and screens of 320, 390 and 1100 pixels.
 - `tests/e2e/a11y.mjs` scans Today and the Calendar with limits over, close and fine, the sheet with limits and with a mistake typed, and the expense form's hint in each state, in light and dark.

@@ -88,6 +88,16 @@ test('what a category usually spends is the average of its months that had spend
   assert.deepEqual([...usualSpends([null, 7, 'x', {}], M0)], []);
 });
 
+test('a new year does not break the months: January looks back into last year for last month and the usual amount', () => {
+  const at = (date, amount) => ({ date, service: 'Electricity / AC', amount });
+  const ex = [at('2026-06-30', 99999), at('2026-07-05', 6000), at('2026-09-10', 3000), at('2026-12-31', 4500), at('2027-01-01', 700)];
+  assert.equal(usualSpends(ex, '2027-01').get('Electricity / AC'), 4500, 'July to December count (6000, 3000, 4500), June does not');
+  assert.equal(monthSpend(ex, '2026-12').get('Electricity / AC'), 4500, 'the last day of the year is December');
+  assert.equal(monthSpend(ex, '2027-01').get('Electricity / AC'), 700, 'the first day of the year is January');
+  const [row] = budgetRows(ex, { 'Electricity / AC': 1000 }, '2027-01', ['Electricity / AC']);
+  assert.deepEqual([row.spent, row.left, row.state], [700, 300, 'ok']);
+  assert.equal(budgetRows(ex, { 'Electricity / AC': 4000 }, '2026-12', ['Electricity / AC'])[0].state, 'over', 'the same limit judges December on its own spending');
+});
 test('the budgets that matter are listed with where each stands: over first, then close, then fine; removed categories and empty budgets do not appear', () => {
   const ex = [X(`${M0}-02`, 'Electricity / AC', 6800), X(`${M0}-03`, 'Cleaner Salary', 7000), X(`${M0}-04`, 'Other Maintenance', 500), X(`${M0}-05`, 'Water', 9000), X(`${M0}-06`, 'Tea', 100), X(`${M1}-06`, 'Tea', 5000)];
   const budgets = { 'Electricity / AC': 6000, 'Cleaner Salary': 8000, 'Other Maintenance': 3000, Water: 100, Tea: 1000, Gone: 100, Zero: 0 };
